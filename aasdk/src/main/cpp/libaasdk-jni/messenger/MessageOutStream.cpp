@@ -30,10 +30,21 @@ void MessageOutStream::stream(Message::Pointer message, SendPromise::Pointer pro
     strand_->dispatch([this, self = this->shared_from_this(), message = std::move(message), promise = std::move(promise)]() mutable {
         if (Log::isVerbose()) Log_v("%s / sending message %s", channelIdToString(message->getChannelId()).c_str(), message->toString().c_str());
 
-        if(message->getPayload().size() >= cMaxFramePayloadSize)
+        // The light sensor and focus changes can speak before the TLS handshake ends.
+        // Encrypting then fails and takes the whole session down. Every service sends
+        // its current state again when the phone opens its channel, so nothing is lost.
+        if(message->getEncryptionType() == EncryptionType::ENCRYPTED && !cryptor_->isActive())
+        {
+            if (Log::isInfo()) Log_i("%s / message dropped before the handshake", channelIdToString(message->getChannelId()).c_str());
+            promise->resolve();
+            return;
+        }
+
+        const auto payloadSize = message->getPayload().size();
+        if(payloadSize >= cMaxFramePayloadSize)
         {
             if (Log::isVerbose()) Log_v("%s / split message", channelIdToString(message->getChannelId()).c_str());
-            this->streamSplittedMessage(std::move(message), 0, message->getPayload().size(), std::move(promise));
+            this->streamSplittedMessage(std::move(message), 0, payloadSize, std::move(promise));
         }
         else
         {
