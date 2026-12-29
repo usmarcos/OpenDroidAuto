@@ -132,6 +132,7 @@ bool Backtrace::addAddress(BacktraceState *state, uintptr_t ip) {
 void Backtrace::LibunwindWithRegisters(BacktraceState *state) {
     assert(state);
 
+#if defined(__arm__) // The NDK ships no libunwind for the x86 emulator build.
     // Initialize unw_context and unw_cursor.
     unw_context_t unw_context = {};
     unw_getcontext(&unw_context);
@@ -183,4 +184,19 @@ void Backtrace::LibunwindWithRegisters(BacktraceState *state) {
 
         //printf("unw_is_signal_frame(): %i\n", unw_is_signal_frame(&unw_cursor));
     }
+#elif defined(__i386__)
+    // Without an unwinder, follow the frame pointers kept by -fno-omit-frame-pointer.
+    const greg_t* registers = state->signal_ucontext->uc_mcontext.gregs;
+    addAddress(state, registers[REG_EIP]);
+    uintptr_t frame = registers[REG_EBP];
+    uintptr_t stack = registers[REG_ESP];
+    while (frame > stack && frame < stack + 64 * 1024 && frame % 4 == 0) {
+        const uintptr_t* saved = reinterpret_cast<const uintptr_t*>(frame);
+        if (!addAddress(state, saved[1])) {
+            break;
+        }
+        stack = frame;
+        frame = saved[0];
+    }
+#endif
 }
