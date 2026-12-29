@@ -22,7 +22,7 @@
             android:id="@+id/app_badge_logo"
             android:adjustViewBounds="true"
             android:scaleType="centerCrop"
-            android:layout_height="match_parent"
+            android:layout_height="64dp"
             android:layout_width="wrap_content"
             android:src="@drawable/logo" />
 

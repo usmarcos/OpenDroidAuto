@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="gap">8dp</dimen>
+    <dimen name="sign_padding">18dp</dimen>
+    <dimen name="sign_icon">52dp</dimen>
+    <dimen name="sign_title">28sp</dimen>
+    <dimen name="sign_detail">15sp</dimen>
+    <dimen name="action_height">50dp</dimen>
+    <dimen name="action_text">18sp</dimen>
+    <dimen name="rail_width">92dp</dimen>
+    <dimen name="rail_text">13sp</dimen>
+    <dimen name="rail_icon">28dp</dimen>
+    <dimen name="nav_width">150dp</dimen>
+    <dimen name="nav_height">42dp</dimen>
+    <dimen name="nav_text">14sp</dimen>
+    <dimen name="row_height">50dp</dimen>
+    <dimen name="row_title">16sp</dimen>
+    <dimen name="row_summary">13sp</dimen>
+</resources>

@@ -88,6 +88,7 @@ public class NotificationFactory {
     }
 
     public void dismissAll(){
+        startNotification_.dismiss();
         mediaUpdateNotification_.dismiss();
         navigationUpdateNotification_.dismiss();
     }

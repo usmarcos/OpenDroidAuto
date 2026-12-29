@@ -12,7 +12,7 @@ Drivers and installers using legacy Android ARM32 multimedia head units, primari
 
 ## Product Purpose
 
-OpenDroidAuto turns a legacy head unit into an Android Auto receiver through USB AOAP or a phone hotspot. Success is a reliable, low-distraction connection that starts manually only after the transport is ready.
+OpenDroidAuto turns a legacy head unit into an Android Auto receiver through USB AOAP or a phone hotspot. Success is a connection that opens by itself when the phone is plugged in and recovers without the driver touching the screen.
 
 ## Positioning
 
@@ -25,11 +25,13 @@ The interface is used in a landscape car display, often at 800x480, while the ve
 ## Capabilities and Constraints
 
 - Keep Android 4.x, `armeabi-v7a`, target SDK 15, and NDK 17.2 compatibility.
-- USB starts manually from the dashboard after Android grants device access; Android system permissions cannot be bypassed without privileged installation.
+- Android Auto opens by itself once the phone is prepared; the driver can turn that off. After the driver exits, it stays closed until the cable is unplugged. Three quick failures in a row stop the automatic retries.
+- Android 4.0 grants USB access permanently only through the `USB_DEVICE_ATTACHED` filter and its own dialog. The app never opens a second permission dialog by itself, because confirming it can erase the stored default.
+- Every native session is opened and torn down on a single thread. USB is closed only after all transfers finished, and is never reset while the phone is being unplugged.
 - USB preparation runs asynchronously with bounded retries and an AOAP re-enumeration watchdog; it must never block the Android 4.x UI thread.
 - Release APKs use one stable certificate so updates preserve package identity and the Android USB default association.
-- Start in a high-contrast light theme and persist the driver-selected light or dark appearance across restarts.
-- Use Portuguese resources for any Portuguese system locale and English as the fallback for every other language.
+- Start in the day theme and persist the driver-selected day or night appearance across restarts.
+- The interface language is chosen in the app and kept. Automatic means Brazilian Portuguese for Portuguese systems and for head units set to South America, and English elsewhere.
 - Wi-Fi uses a hotspot already saved by the Android system; Wi-Fi Direct and in-app password provisioning are out of scope.
 - Honda integration stays available when compatible and must not crash generic devices.
 
@@ -46,7 +48,7 @@ The app ships a legacy logo and current connection assets in `app/src/main/res/d
 - Connect first; ask only when the operating system requires it.
 - Make connection state and recovery obvious without distracting the driver.
 - Preserve the working Honda path while degrading safely elsewhere.
-- Projection lifecycle changes must be based on the proven manual-start implementation; transport hardening stays outside that lifecycle unless hardware evidence requires otherwise.
+- Lifecycle changes must pass the fake-phone session test on the Android 4.0.4 emulator before they reach a car.
 - Prefer bounded retries and clear recovery over hidden loops.
 
 ## Accessibility & Inclusion

@@ -35,11 +35,8 @@ public class MediaUpdateNotification extends Notification {
         super(ctx);
 
         layoutResId_ = R.layout.media_update_notification;
-        contentResId_ = R.id.media_update_layout;
         viewResId_ = R.id.media_update_content;
-        toggleDismissBtnResId_ = R.id.media_update_toggle_dismiss;
-        dismissBtnResId_ = R.id.media_update_dismiss;
-        dismissLayoutResId_ = R.id.media_update_dismiss_layout;
+        closeBtnResId_ = R.id.media_update_close;
 
         setOnClickListener(view -> {
             Intent i = new Intent(ctx_.getApplicationContext(), PlayerActivity.class);

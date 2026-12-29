@@ -1,11 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Phones only: a filter without attributes would also ask on every memory stick. Values are decimal. -->
 <resources>
-    <!-- Phone vendor IDs vary before AOAP, so the initial source device must remain broad. -->
-    <usb-device />
+    <!-- Interfaces a phone exposes in file transfer, photo or debugging mode. -->
+    <usb-device class="6" subclass="1" protocol="1" />
+    <usb-device class="255" subclass="66" protocol="1" />
 
-    <!-- Google AOAP accessory modes: accessory, ADB, audio and audio + ADB. -->
-    <usb-device vendor-id="6353" product-id="11520" />
-    <usb-device vendor-id="6353" product-id="11521" />
-    <usb-device vendor-id="6353" product-id="11524" />
-    <usb-device vendor-id="6353" product-id="11525" />
+    <!-- Google, including every Android Auto accessory mode. -->
+    <usb-device vendor-id="6353" />
+    <!-- Phone makers, for models that expose something else while charging. -->
+    <usb-device vendor-id="1256" /> <!-- Samsung -->
+    <usb-device vendor-id="8888" /> <!-- Motorola -->
+    <usb-device vendor-id="10007" /> <!-- Xiaomi -->
+    <usb-device vendor-id="4100" /> <!-- LG -->
+    <usb-device vendor-id="4046" /> <!-- Sony -->
+    <usb-device vendor-id="4817" /> <!-- Huawei -->
+    <usb-device vendor-id="2996" /> <!-- HTC -->
+    <usb-device vendor-id="10864" /> <!-- OnePlus -->
+    <usb-device vendor-id="8921" /> <!-- Oppo, Realme -->
+    <usb-device vendor-id="11669" /> <!-- Vivo -->
+    <usb-device vendor-id="2821" /> <!-- Asus -->
+    <usb-device vendor-id="6610" /> <!-- ZTE -->
+    <usb-device vendor-id="6127" /> <!-- Lenovo -->
+    <usb-device vendor-id="11780" /> <!-- Nokia -->
+    <usb-device vendor-id="7099" /> <!-- TCL, Alcatel -->
+    <usb-device vendor-id="3725" /> <!-- MediaTek -->
+    <usb-device vendor-id="1478" /> <!-- Qualcomm -->
 </resources>

@@ -41,11 +41,7 @@ public class ExitWidget extends AppWidgetProvider {
         super.onReceive(context, intent);
 
         if (ACTION_WIDGET_EXIT.equals(intent.getAction())) {
-            Intent stopService = new Intent(context, ODAService.class);
-            context.stopService(stopService);
-
-            android.os.Process.killProcess(android.os.Process.myPid());
-            System.exit(0);
+            ODAService.exitProcess(context.getApplicationContext());
         }
     }
 }

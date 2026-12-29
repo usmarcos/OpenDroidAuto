@@ -1,16 +1,124 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+<!-- The sign sits on the driver's side and holds the only action that matters while driving. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/homeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".ui.MainActivity"
-    android:background="@android:color/transparent">
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:padding="@dimen/gap">
 
-    <FrameLayout
-        android:id="@+id/home_content"
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"
-        android:orientation="horizontal"></FrameLayout>
+    <LinearLayout
+        android:id="@+id/sign"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:padding="@dimen/sign_padding">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/signIcon"
+                android:layout_width="@dimen/sign_icon"
+                android:layout_height="@dimen/sign_icon"
+                android:contentDescription="@null" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="@dimen/sign_padding"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/statusTitle"
+                    style="@style/SignText"
+                    android:maxLines="2"
+                    android:textSize="@dimen/sign_title"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/statusDetail"
+                    style="@style/SignText"
+                    android:layout_marginTop="@dimen/gap"
+                    android:lineSpacingMultiplier="1.15"
+                    android:maxLines="4"
+                    android:textSize="@dimen/sign_detail" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <it.smg.hu.ui.LaneView
+            android:id="@+id/lane"
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_marginBottom="@dimen/gap"
+            android:layout_marginTop="@dimen/gap" />
+
+        <Button
+            android:id="@+id/primaryBtn"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/action_height"
+            android:singleLine="true"
+            android:textSize="@dimen/action_text"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/homeActions"
+        android:layout_width="@dimen/rail_width"
+        android:layout_height="match_parent"
+        android:layout_marginLeft="@dimen/gap"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/settingsBtn"
+            style="@style/RailButton">
+
+            <ImageView
+                android:id="@+id/settingsIcon"
+                style="@style/RailIcon"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/settingsLabel"
+                style="@style/RailLabel" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/themeBtn"
+            style="@style/RailButton"
+            android:layout_marginTop="@dimen/gap">
+
+            <ImageView
+                android:id="@+id/themeIcon"
+                style="@style/RailIcon"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/themeLabel"
+                style="@style/RailLabel" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/exitBtn"
+            style="@style/RailButton"
+            android:layout_marginTop="@dimen/gap">
+
+            <ImageView
+                android:id="@+id/exitIcon"
+                style="@style/RailIcon"
+                android:contentDescription="@null" />
+
+            <TextView
+                android:id="@+id/exitLabel"
+                style="@style/RailLabel" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

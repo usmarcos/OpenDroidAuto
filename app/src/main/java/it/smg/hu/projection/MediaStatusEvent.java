@@ -53,7 +53,8 @@ public class MediaStatusEvent extends it.smg.libs.aasdk.projection.MediaStatusEv
 
         metadataUpdateEvent_ = metadataUpdateEvent;
 
-        if (!PlayerActivity.isActive()){
+        // The song can arrive before the playback state it is shown with.
+        if (playbackUpdateEvent_ != null && !PlayerActivity.isActive()){
             notificationFactory_.notifyMediaMetadataUpdate(playbackUpdateEvent_, metadataUpdateEvent);
         }
     }

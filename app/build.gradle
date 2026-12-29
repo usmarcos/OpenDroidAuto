@@ -17,6 +17,7 @@ android {
         multiDexEnabled true
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.generatedDensities = ['mdpi', 'hdpi']
 //        signingConfig signingConfigs.debug
 
         android.applicationVariants.all { variant ->

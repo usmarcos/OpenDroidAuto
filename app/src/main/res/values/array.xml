@@ -6,95 +6,20 @@
         <item>1080p</item>
         <item>1440p</item>
     </string-array>
-
     <integer-array name="video_resolution_values">
         <item>1</item>
         <item>2</item>
         <item>3</item>
         <item>4</item>
     </integer-array>
-
     <string-array name="video_fps_labels">
         <item>30</item>
         <item>60</item>
     </string-array>
-
     <integer-array name="video_fps_values">
         <item>1</item>
         <item>2</item>
     </integer-array>
-
-    <string-array name="video_nightmode">
-        <item>DEVICE</item>
-        <item>TIME/GPS</item>
-        <item>DAY</item>
-        <item>NIGHT</item>
-    </string-array>
-
-    <string-array name="audio_codec_labels">
-        <item>Android AudioTrack</item>
-    </string-array>
-
-    <integer-array name="audio_codec_values">
-        <item>1</item>
-        <item>2</item>
-    </integer-array>
-
-    <!-- See android.media.MediaRecorder -->
-    <string-array name="mic_source_labels">
-        <item>DEFAULT</item>
-        <item>MIC</item>
-        <item>CAMCORDER</item>
-        <item>VOICE_RECOGNITION</item>
-        <item>VOICE_COMMUNICATION</item>
-    </string-array>
-
-    <integer-array name="mic_source_values">
-        <item>0</item>
-        <item>1</item>
-        <item>5</item>
-        <item>6</item>
-        <item>7</item>
-    </integer-array>
-
-    <string-array name="mic_channels_labels">
-        <item>MONO</item>
-        <item>STEREO</item>
-    </string-array>
-
-    <integer-array name="mic_channels_values">
-        <item>1</item>
-        <item>2</item>
-    </integer-array>
-
-    <!-- See android.media.AudioFormat -->
-    <string-array name="audio_channels_labels">
-        <item>MONO</item>
-        <item>STEREO</item>
-        <item>QUAD</item>
-        <item>5POINT1</item>
-        <item>7POINT1_SURROUND</item>
-    </string-array>
-
-    <integer-array name="audio_channels_values">
-        <item>1</item>
-        <item>2</item>
-        <item>4</item>
-        <item>6</item>
-        <item>8</item>
-    </integer-array>
-
-    <string-array name="audio_samplesize_labels">
-        <item>16bit</item>
-        <item>8bit</item>
-    </string-array>
-
-    <integer-array name="audio_samplesize_values">
-        <item>16</item>
-        <item>8</item>
-    </integer-array>
-
-    <!-- See android.util.Log -->
     <string-array name="loglevel_labels">
         <item>VERBOSE</item>
         <item>DEBUG</item>
@@ -102,7 +27,6 @@
         <item>WARN</item>
         <item>ERROR</item>
     </string-array>
-
     <integer-array name="loglevel_values">
         <item>2</item>
         <item>3</item>
@@ -110,28 +34,6 @@
         <item>5</item>
         <item>6</item>
     </integer-array>
-
-    <string-array name="keymap_btn_labels">
-        <item>NONE</item>
-        <item>MICROPHONE_2</item>
-        <item>MENU</item>
-        <item>HOME</item>
-        <item>BACK</item>
-        <item>PHONE</item>
-        <item>CALL_END</item>
-        <item>UP</item>
-        <item>DOWN</item>
-        <item>LEFT</item>
-        <item>RIGHT</item>
-        <item>ENTER</item>
-        <item>MICROPHONE_1</item>
-        <item>TOGGLE_PLAY</item>
-        <item>NEXT</item>
-        <item>PREV</item>
-        <item>PLAY</item>
-        <item>PAUSE</item>
-    </string-array>
-
     <integer-array name="keymap_btn_values">
         <item>0</item>
         <item>1</item>
@@ -152,10 +54,34 @@
         <item>126</item>
         <item>127</item>
     </integer-array>
-
-    <string-array name="swmode">
-        <item>SW SERVICE</item>
-        <!--<item>MODEMGR KEY CALLBACK</item>-->
+    <string-array name="theme_labels">
+        <item>Day</item>
+        <item>Night</item>
     </string-array>
-
+    <string-array name="map_theme_labels">
+        <item>Car light sensor</item>
+        <item>Sunrise and sunset</item>
+        <item>Always day</item>
+        <item>Always night</item>
+    </string-array>
+    <string-array name="keymap_btn_labels">
+        <item>Nothing</item>
+        <item>Assistant (alternative)</item>
+        <item>Menu</item>
+        <item>Home</item>
+        <item>Back</item>
+        <item>Phone</item>
+        <item>End call</item>
+        <item>Up</item>
+        <item>Down</item>
+        <item>Left</item>
+        <item>Right</item>
+        <item>Select</item>
+        <item>Assistant</item>
+        <item>Play or pause</item>
+        <item>Next track</item>
+        <item>Previous track</item>
+        <item>Play</item>
+        <item>Pause</item>
+    </string-array>
 </resources>

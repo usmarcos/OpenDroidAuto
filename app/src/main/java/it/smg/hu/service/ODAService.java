@@ -1,422 +1,380 @@
 package it.smg.hu.service;
 
-import android.app.Notification;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Binder;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.SurfaceView;
-import android.widget.Toast;
-
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import androidx.annotation.Keep;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import it.smg.hu.R;
 import it.smg.hu.config.Settings;
-import it.smg.hu.manager.HondaConnectManager;
+import it.smg.hu.manager.AutoStartPolicy;
 import it.smg.hu.manager.ConnectionManager;
+import it.smg.hu.manager.HondaConnectManager;
 import it.smg.hu.manager.USBManager;
 import it.smg.hu.manager.WIFIManager;
 import it.smg.hu.projection.InputDevice;
 import it.smg.hu.ui.notification.NotificationFactory;
-import it.smg.libs.aasdk.tcp.TCPConnectException;
-import it.smg.libs.common.Log;
+import it.smg.hu.util.SessionJournal;
 import it.smg.libs.aasdk.service.AndroidAutoEntity;
 import it.smg.libs.aasdk.service.IAndroidAutoEntityEventHandler;
+import it.smg.libs.aasdk.tcp.TCPConnectException;
 import it.smg.libs.aasdk.tcp.TCPEndpoint;
 import it.smg.libs.aasdk.usb.LibUsbDevice;
+import it.smg.libs.common.Log;
 
 public class ODAService extends Service implements IAndroidAutoEntityEventHandler {
 
-    public static final String START_ACTION = "it.smg.hu.service.ODAService.START_ACTION";
     public static final String STOP_ACTION = "it.smg.hu.service.ODAService.STOP_ACTION";
     public static final String STOP_VIDEO_INDICATION = "it.smg.hu.service.ODAService.STOP_VIDEO_INDICATION";
-    public static final String FORCE_CLOSE_ACTION = "it.smg.hu.service.ODAService.FORCE_CLOSE_ACTION";
 
-    public static final String EXTRA_START_MODE = "startMode";
     public static final String MODE_USB = "modeUSB";
     public static final String MODE_WIFI = "modeWifi";
 
     private static final String TAG = "ODAService";
     private static final long SHUTDOWN_TIMEOUT_MS = 2000L;
+    private static final long EXIT_TIMEOUT_MS = 6000L;
+    private static final long MEMORY_RECORD_MS = 5 * 60 * 1000L;
 
-    private final IBinder mBinder = new ServiceBinder();
+    /** Changed on the main thread only. Static because a teardown can outlive the service instance. */
+    private static volatile Session session_;
+    private static Handler sessionHandler_;
+
+    private static final class Session {
+        final String mode;
+        final long openedAt = SystemClock.elapsedRealtime();
+        // Session thread only.
+        AndroidAutoEntity entity;
+        LibUsbDevice usbDevice;
+        // Main thread only.
+        boolean ready;
+        boolean closing;
+        boolean userAsked;
+
+        Session(String mode) {
+            this.mode = mode;
+        }
+    }
+
+    private final IBinder binder_ = new ServiceBinder();
+    private final Handler mainHandler_ = new Handler(Looper.getMainLooper());
 
     private LocalBroadcastManager localBroadcastManager_;
-    private NotificationFactory notificationFactory_;
-    /**
-     * Written by the connection thread and read by the UI thread and by native
-     * quit callbacks. It also gates whether a new session may start, so a stale
-     * read here would either skip a teardown or lock connecting out entirely.
-     */
-    private volatile AndroidAutoEntity androidAutoEntity_;
+    private USBManager usbManager_;
+    private WIFIManager wifiManager_;
 
-    private  USBManager usbManager_;
-    private  WIFIManager wifiManager_;
+    private final Runnable shutdownTimeout_ = () -> {
+        if (Log.isWarn()) Log.w(TAG, "graceful shutdown timed out; forcing teardown");
+        closeByUser(session_);
+    };
 
-    private Thread startThread_;
-
-    private Handler mainHandler_;
-
-    private volatile boolean isRunning_;
-    private volatile boolean stopRequested_;
-    private volatile boolean shutdownRequested_;
-    private String currentMode_;
-
-    private final Runnable shutdownTimeout_ = new Runnable() {
+    private final Runnable recordMemory_ = new Runnable() {
         @Override
         public void run() {
-            if (shutdownRequested_) {
-                if (Log.isWarn()) Log.w(TAG, "graceful shutdown timed out; forcing teardown");
-                ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
-                stop();
+            SessionJournal.recordMemory("session running");
+            sessionHandler_.postDelayed(this, MEMORY_RECORD_MS);
+        }
+    };
+
+    private final BroadcastReceiver unplugReceiver_ = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            Session session = session_;
+            if (session != null && MODE_USB.equals(session.mode)) {
+                close(session, true);
             }
         }
     };
 
-    /**
-     * Guards the session lifecycle. Tearing an AndroidAutoEntity down runs a
-     * cascade of native destructors while io_service handlers are still in
-     * flight; letting a new session start on top of that left two entities alive
-     * at once, which showed up as SEGV in the asio strand and as a wedged main
-     * thread. A flag rather than a lock on purpose: stop() is reached both from
-     * the UI thread and from native callbacks, so blocking one on the other could
-     * deadlock the very service that has to finish the teardown.
-     */
-    private final AtomicBoolean stopping_ = new AtomicBoolean(false);
+    /** True from the moment a session starts opening until its native side is completely gone. */
+    public static boolean isSessionOpen() {
+        return session_ != null;
+    }
 
-    public ODAService() {}
+    /** Ends the process only after the session released USB, audio and the video decoder. */
+    public static void exitProcess(Context context) {
+        context.stopService(new Intent(context, ODAService.class));
+        new Thread(() -> {
+            long deadline = SystemClock.elapsedRealtime() + EXIT_TIMEOUT_MS;
+            do {
+                SystemClock.sleep(250);
+            } while (isSessionOpen() && SystemClock.elapsedRealtime() < deadline);
+            SessionJournal.record("app exit");
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }, "ODA-app-exit").start();
+    }
 
     @Override
     public void onCreate() {
-        if (Log.isInfo()) Log.i(TAG, "create");
         super.onCreate();
-
-        notificationFactory_ = NotificationFactory.instance();
-
+        if (Log.isInfo()) Log.i(TAG, "create");
+        if (sessionHandler_ == null) {
+            // One thread opens and tears down every native session, so two can never
+            // overlap and the slow native joins never block the interface.
+            HandlerThread thread = new HandlerThread("ODA-session");
+            thread.start();
+            sessionHandler_ = new Handler(thread.getLooper());
+        }
         usbManager_ = USBManager.instance();
         wifiManager_ = WIFIManager.instance();
-        mainHandler_ = new Handler(Looper.getMainLooper());
-
         localBroadcastManager_ = LocalBroadcastManager.getInstance(this);
+        localBroadcastManager_.registerReceiver(unplugReceiver_, new IntentFilter(USBManager.DETACH_AOAP_DEVICE));
     }
 
-    public void startUsb(SurfaceView surfaceView, InputDevice.OnKeyHolder keyHolder){
-        if (!canStartSession()) {
-            return;
-        }
-        currentMode_ = MODE_USB;
-        stopRequested_ = false;
-        ConnectionManager.instance().connecting(MODE_USB, getString(R.string.connection_usb_connecting));
-        startThread_ = new Thread(() -> {
-            Looper.prepare();
-
-            if (usbManager_.aoapDevice() != null) {
-                if (Log.isVerbose()) Log.v(TAG, "aoap device available, start in usb mode");
-                try {
-                    LibUsbDevice device = usbManager_.aoapDevice();
-                    if (device.open()) {
-                        if (Log.isInfo()) Log.i(TAG, "device opened");
-                        androidAutoEntity_ = AndroidAutoEntityFactory.create(this, device, surfaceView, keyHolder);
-                        if (stopRequested_) {
-                            androidAutoEntity_.delete();
-                            androidAutoEntity_ = null;
-                            return;
-                        }
-                        androidAutoEntity_.start(this);
-                        isRunning_ = true;
-                        ConnectionManager.instance().active(getString(R.string.connection_usb_active));
-                    } else {
-                        Log.e(TAG, "Error in open usb device");
-                        onAndroidAutoQuitOnError("USB OPEN DEVICE", -1);
-                        return;
-                    }
-                } catch (Exception e){
-                    Log.e(TAG, "error", e);
-                    onAndroidAutoQuitOnError("USB GENERIC ERROR", -1);
-//                    onAndroidAutoQuit();
-                    return;
-                }
-            } else {
-                ConnectionManager.instance().failed(getString(R.string.connection_usb_unavailable));
-            }
-            if (Log.isInfo()) Log.i(TAG, "start usb thead completed");
-        });
-        startThread_.start();
-    }
-
-    public void startWifi(SurfaceView surfaceView, InputDevice.OnKeyHolder keyHolder){
-        if (!canStartSession()) {
-            return;
-        }
-        currentMode_ = MODE_WIFI;
-        stopRequested_ = false;
-        ConnectionManager.instance().connecting(MODE_WIFI, getString(R.string.connection_wifi_connecting));
-        startThread_ = new Thread(() -> {
-            Looper.prepare();
-
-            String ipAddress = wifiManager_.getIpAddress();
-            try {
-                if (ipAddress != null) {
-//                    if (Log.isInfo()) Log.i(TAG, "Connect to ip " + ipAddress);
-                    TCPEndpoint tcpEndpoint = new TCPEndpoint(ipAddress);
-                    androidAutoEntity_ = AndroidAutoEntityFactory.create(this, tcpEndpoint, surfaceView, keyHolder);
-                    if (stopRequested_) {
-                        androidAutoEntity_.delete();
-                        androidAutoEntity_ = null;
-                        return;
-                    }
-                    androidAutoEntity_.start(this);
-                    isRunning_ = true;
-                    ConnectionManager.instance().active(getString(R.string.connection_wifi_active));
-                } else {
-                    ConnectionManager.instance().failed(getString(R.string.connection_wifi_gateway_error));
-                }
-                if (Log.isInfo()) Log.i(TAG, "start wifi thead completed");
-            } catch (TCPConnectException e){
-                Log.e(TAG, "TCP Connection error", e);
-                // The phone refuses port 5277 unless Android Auto Wireless is
-                // actually running on it. Say so on screen: the projection window
-                // closes within a second either way, which otherwise looks
-                // exactly like the app crashing.
-                String reason = getString(R.string.connection_wifi_endpoint_error, ipAddress);
-                ConnectionManager.instance().failed(reason);
-                notifyUser(reason);
-                stop();
-            }
-        });
-        startThread_.start();
-    }
-
-    public void shutdown(){
-        if (shutdownRequested_) {
-            return;
-        }
-        shutdownRequested_ = true;
-        AndroidAutoEntity entity = androidAutoEntity_;
-        if (entity == null) {
-            ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
-            stop();
-            return;
-        }
-
-        mainHandler_.removeCallbacks(shutdownTimeout_);
-        mainHandler_.postDelayed(shutdownTimeout_, SHUTDOWN_TIMEOUT_MS);
-        try {
-            entity.shutdown();
-        } catch (Throwable error) {
-            Log.e(TAG, "error requesting graceful Android Auto shutdown", error);
-            ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
-            stop();
-        }
-    }
-
-    public void releaseFocus(){
-        if (androidAutoEntity_ != null) {
-            androidAutoEntity_.releaseFocus();
-        }
-    }
-
-    public void gainFocus(){
-        if (androidAutoEntity_ != null) {
-            androidAutoEntity_.gainFocus();
-        }
-    }
-
-    /**
-     * Whether a new projection session may be started right now. A session that
-     * is still running, or one whose native teardown has not finished yet, must
-     * be left alone.
-     */
-    private boolean canStartSession(){
-        if (isRunning_ || androidAutoEntity_ != null || stopping_.get()) {
+    /** Returns false when a previous session is still being released. */
+    public boolean start(String mode, SurfaceView surfaceView, InputDevice.OnKeyHolder keyHolder) {
+        if (session_ != null) {
             if (Log.isWarn()) Log.w(TAG, "start ignored: previous session still active or shutting down");
             return false;
         }
+        Session session = new Session(mode);
+        session_ = session;
+        ConnectionManager.instance().autoStart().sessionOpened();
+        ConnectionManager.instance().connecting(mode, getString(MODE_USB.equals(mode)
+                ? R.string.connection_usb_connecting : R.string.connection_wifi_connecting));
+        sessionHandler_.post(() -> open(session, surfaceView, keyHolder));
         return true;
     }
 
-    public void stop(){
-        stopRequested_ = true;
-        if (mainHandler_ != null) {
-            mainHandler_.removeCallbacks(shutdownTimeout_);
-        }
-
-        // The native teardown is not reentrant, and stop() arrives from the UI
-        // thread, from the connection thread and from native quit callbacks.
-        if (!stopping_.compareAndSet(false, true)) {
-            if (Log.isInfo()) Log.i(TAG, "stop already in progress");
-            return;
-        }
-
+    private void open(Session session, SurfaceView surfaceView, InputDevice.OnKeyHolder keyHolder) {
+        SessionJournal.recordMemory("session opening " + session.mode);
+        String error;
         try {
-            if (!isRunning_ && androidAutoEntity_ == null) {
-                if (Log.isInfo()) Log.i(TAG, "service not running, already stopped?");
-                localBroadcastManager_.sendBroadcast(new Intent(ODAService.STOP_ACTION));
-//                stopService(new Intent(this, ODAService.class));
-                stopForeground(true);
-                stopSelf();
+            if (MODE_USB.equals(session.mode)) {
+                error = openUsb(session, surfaceView, keyHolder);
+            } else {
+                error = openWifi(session, surfaceView, keyHolder);
+            }
+            if (error == null) {
+                session.entity.start(this);
+                sessionHandler_.postDelayed(recordMemory_, MEMORY_RECORD_MS);
+                mainHandler_.post(() -> {
+                    session.ready = true;
+                    if (session == session_ && !session.closing) {
+                        ConnectionManager.instance().active(getString(MODE_USB.equals(session.mode)
+                                ? R.string.connection_usb_active : R.string.connection_wifi_active));
+                    }
+                });
                 return;
             }
-
-            isRunning_ = false;
-
-            if (Log.isInfo()) Log.i(TAG, "Stop");
-
-            // Every step below is individually guarded: anything that escapes here
-            // would leave androidAutoEntity_ set, and since that field gates
-            // canStartSession() the app could never connect again without being
-            // force stopped.
-            if (Settings.instance().advanced.hondaIntegrationEnabled()){
-                // init() only runs at boot when the setting was already on, so
-                // enabling it later leaves the singleton null.
-                HondaConnectManager hondaManager = HondaConnectManager.instance();
-                if (hondaManager != null) {
-                    try {
-                        hondaManager.endAudioBinding();
-                    } catch (Throwable t) {
-                        Log.e(TAG, "error ending Honda audio binding", t);
-                    }
-                }
-            }
-
-            AndroidAutoEntity entity = androidAutoEntity_;
-            LibUsbDevice sessionUsbDevice = MODE_USB.equals(currentMode_)
-                    ? usbManager_.aoapDevice() : null;
-            if (entity != null) {
-                try {
-                    entity.stop();
-                } catch (Throwable t) {
-                    Log.e(TAG, "error stopping Android Auto entity", t);
-                }
-                if (sessionUsbDevice != null) {
-                    usbManager_.resetSession(sessionUsbDevice);
-                }
-                try {
-                    entity.delete();
-                } catch (Throwable t) {
-                    Log.e(TAG, "error deleting Android Auto entity", t);
-                }
-            }
-
-            if (sessionUsbDevice != null) {
-                usbManager_.finishSession(sessionUsbDevice);
-            }
-
-            Intent stopIntent = new Intent(ODAService.STOP_ACTION);
-            localBroadcastManager_.sendBroadcast(stopIntent);
-
-//        		Intent service = new Intent(this, ODAService.class);
-//        		stopService(service);
-            stopForeground(true);
-            stopSelf();
-        } finally {
-            // Cleared unconditionally so a failed teardown cannot wedge the
-            // service into a state where no further session can be started.
-            androidAutoEntity_ = null;
-            startThread_ = null;
-            currentMode_ = null;
-            shutdownRequested_ = false;
-            stopping_.set(false);
+        } catch (TCPConnectException e) {
+            Log.e(TAG, "TCP connection error", e);
+            // The phone refuses port 5277 unless Android Auto Wireless is running on it.
+            error = getString(R.string.connection_wifi_endpoint_error, wifiManager_.getIpAddress());
+        } catch (Throwable e) {
+            Log.e(TAG, "cannot open session", e);
+            error = getString(R.string.connection_open_error);
         }
+        String reason = error;
+        mainHandler_.post(() -> fail(session, reason));
+    }
 
+    private String openUsb(Session session, SurfaceView surfaceView, InputDevice.OnKeyHolder keyHolder) {
+        LibUsbDevice device = usbManager_.acquireSessionDevice();
+        if (device == null) {
+            return getString(R.string.connection_usb_unavailable);
+        }
+        session.usbDevice = device;
+        if (!device.open()) {
+            return getString(R.string.connection_open_error);
+        }
+        session.entity = AndroidAutoEntityFactory.create(this, device, surfaceView, keyHolder);
+        return null;
+    }
+
+    private String openWifi(Session session, SurfaceView surfaceView, InputDevice.OnKeyHolder keyHolder)
+            throws TCPConnectException {
+        String ipAddress = wifiManager_.getIpAddress();
+        if (ipAddress == null) {
+            return getString(R.string.connection_wifi_gateway_error);
+        }
+        session.entity = AndroidAutoEntityFactory.create(this, new TCPEndpoint(ipAddress), surfaceView, keyHolder);
+        return null;
+    }
+
+    /** Asks the phone to end the session; it is closed anyway if the phone does not answer. */
+    public void shutdown() {
+        Session session = session_;
+        if (session == null || session.closing || session.userAsked) {
+            return;
+        }
+        session.userAsked = true;
+        if (!session.ready) {
+            closeByUser(session);
+            return;
+        }
+        mainHandler_.postDelayed(shutdownTimeout_, SHUTDOWN_TIMEOUT_MS);
+        sessionHandler_.post(() -> {
+            if (session.entity != null) {
+                session.entity.shutdown();
+            }
+        });
+    }
+
+    public void releaseFocus() {
+        withReadySession(AndroidAutoEntity::releaseFocus);
+    }
+
+    public void gainFocus() {
+        withReadySession(AndroidAutoEntity::gainFocus);
+    }
+
+    private interface EntityAction {
+        void run(AndroidAutoEntity entity);
+    }
+
+    /** Runs in place: the caller may be about to lose the surface the decoder draws on. */
+    private void withReadySession(EntityAction action) {
+        Session session = session_;
+        if (session != null && session.ready && !session.closing) {
+            action.run(session.entity);
+        }
+    }
+
+    private void closeByUser(Session session) {
+        if (session == null || session != session_ || session.closing) {
+            return;
+        }
+        ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
+        close(session, false);
+    }
+
+    private void fail(Session session, String message) {
+        if (session != session_ || session.closing) {
+            return;
+        }
+        if (session.userAsked) {
+            closeByUser(session);
+            return;
+        }
+        SessionJournal.record("session failed after "
+                + (SystemClock.elapsedRealtime() - session.openedAt) / 1000 + "s: " + message);
+        ConnectionManager connection = ConnectionManager.instance();
+        AutoStartPolicy autoStart = connection.autoStart();
+        autoStart.sessionFailed(SystemClock.elapsedRealtime() - session.openedAt);
+        if (MODE_USB.equals(session.mode) && autoStart.shouldStart(Settings.instance().connectivity.autoStart())) {
+            connection.switchingToAoap(getString(R.string.connection_recovering));
+        } else {
+            connection.failed(message);
+        }
+        close(session, true);
+    }
+
+    /** Main thread. Every way out of a session ends here, and only the first one counts. */
+    private void close(Session session, boolean linkLost) {
+        if (session == null || session != session_ || session.closing) {
+            return;
+        }
+        session.closing = true;
+        mainHandler_.removeCallbacks(shutdownTimeout_);
+        if (Settings.instance().advanced.hondaIntegrationEnabled() && HondaConnectManager.instance() != null) {
+            try {
+                HondaConnectManager.instance().endAudioBinding();
+            } catch (Throwable t) {
+                Log.e(TAG, "error ending Honda audio binding", t);
+            }
+        }
+        sessionHandler_.post(() -> {
+            tearDown(session, linkLost);
+            mainHandler_.post(() -> closed(session));
+        });
+    }
+
+    private void tearDown(Session session, boolean linkLost) {
+        sessionHandler_.removeCallbacks(recordMemory_);
+        SessionJournal.record("session closing");
+        AndroidAutoEntity entity = session.entity;
+        session.entity = null;
+        if (entity != null) {
+            try {
+                entity.stop();
+            } catch (Throwable t) {
+                Log.e(TAG, "error stopping Android Auto entity", t);
+            }
+            try {
+                entity.delete();
+            } catch (Throwable t) {
+                Log.e(TAG, "error deleting Android Auto entity", t);
+            }
+        }
+        if (session.usbDevice != null) {
+            usbManager_.finishSession(session.usbDevice, linkLost);
+        }
+        SessionJournal.recordMemory(SessionJournal.CLOSED);
+    }
+
+    private void closed(Session session) {
+        session_ = null;
+        localBroadcastManager_.sendBroadcast(new Intent(STOP_ACTION));
+        stopForeground(true);
+        stopSelf();
+        if (MODE_USB.equals(session.mode)) {
+            usbManager_.rescanAfterSession();
+        }
     }
 
     @Override
     public IBinder onBind(Intent intent) {
-        return mBinder;
+        return binder_;
     }
 
+    @Override
     public void onDestroy() {
         if (Log.isDebug()) Log.d(TAG, "onDestroy");
-        // stopService() from the home screen or the exit widget destroys this
-        // service without going through stop(), which used to leave the session,
-        // its io_service threads and the USB handle alive. The replacement service
-        // then starts with androidAutoEntity_ == null and happily builds a second
-        // session on top of the first one. stop() is idempotent via stopping_.
-        stop();
+        localBroadcastManager_.unregisterReceiver(unplugReceiver_);
+        close(session_, false);
         super.onDestroy();
     }
 
     @Override
-    public boolean onUnbind(Intent intent) {
-        if (Log.isDebug()) Log.d(TAG, "onUnbind");
-        return super.onUnbind(intent);
-    }
-
-    @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (Log.isDebug()) Log.d(TAG, "Received start id " + startId + ": " + intent);
-
-        Notification notification = notificationFactory_.create();
-        startForeground(123456, notification);
-
-//        return START_NOT_STICKY;
-        return START_STICKY;
+        startForeground(NotificationFactory.ODASERVICE_NOTIFICATION_ID, NotificationFactory.instance().create());
+        // A restarted service has no session to resume.
+        return START_NOT_STICKY;
     }
 
+    /** The phone said goodbye, so it counts as the driver leaving. */
     @Keep
     @Override
     public void onAndroidAutoQuit() {
-        runNativeQuitOnMainThread(() -> {
-            if (shutdownRequested_) {
-                ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
-            } else {
-                ConnectionManager.instance().detached(getString(R.string.connection_session_ended));
-            }
-            stop();
-        });
-    }
-
-    @Keep
-    @Override
-    public void onAndroidAutoQuitOnError(String error, int nativeErrorCode){
-        runNativeQuitOnMainThread(() -> {
-            if (shutdownRequested_) {
-                if (Log.isInfo()) Log.i(TAG, "transport closed while graceful shutdown was pending");
-                ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
-                stop();
-                return;
-            }
-            Log.e(TAG, "closing with error " + error + "(" + nativeErrorCode + ")");
-            String message = getString(R.string.connection_native_error_code, error, nativeErrorCode);
-            ConnectionManager.instance().failed(message);
-            notifyUser(message);
-
-            stop();
-        });
+        Session session = session_;
+        mainHandler_.post(() -> closeByUser(session));
     }
 
     /**
-     * Native errors are delivered from an aasdk io_service worker. Destroying the
-     * entity on that same worker leaves its currently executing asio handler
-     * running against a destroyed strand, producing the SEGV seen on disconnect.
-     * Queue the lifecycle work on Android's main thread so the worker can return
-     * before Runtime.stopIOServiceWorkers() joins it.
+     * Native errors arrive on an aasdk io_service worker, which the teardown joins;
+     * tearing down from that same worker would destroy the strand it is running on.
      */
-    private void runNativeQuitOnMainThread(Runnable action) {
-        if (mainHandler_ == null || Looper.myLooper() == Looper.getMainLooper()) {
-            action.run();
-        } else {
-            mainHandler_.post(action);
-        }
-    }
-
-    /** Shows a message to the user from any thread. */
-    private void notifyUser(String message){
-        mainHandler_.post(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+    @Keep
+    @Override
+    public void onAndroidAutoQuitOnError(String error, int nativeErrorCode) {
+        Log.e(TAG, "native error " + error + "(" + nativeErrorCode + ")");
+        Session session = session_;
+        // The ping timer is the only source without an error of its own.
+        String message = error.contains("NONE")
+                ? getString(R.string.connection_silent) : getString(R.string.connection_dropped, error);
+        mainHandler_.post(() -> {
+            if (session != null) {
+                fail(session, message);
+            }
+        });
     }
 
     @Keep
     @Override
     public void onAVChannelStopIndication() {
         if (Log.isInfo()) Log.i(TAG, "stop video indication");
-        Intent stopIntent = new Intent(ODAService.STOP_VIDEO_INDICATION);
-        localBroadcastManager_.sendBroadcast(stopIntent);
+        localBroadcastManager_.sendBroadcast(new Intent(STOP_VIDEO_INDICATION));
     }
 
     public class ServiceBinder extends Binder {
@@ -424,5 +382,4 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
             return ODAService.this;
         }
     }
-
 }

@@ -1,32 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
     <color name="transparent">#00000000</color>
-    <color name="oda_surface">#10151D</color>
-    <color name="oda_surface_elevated">#1A2330</color>
-    <color name="oda_surface_pressed">#273444</color>
-    <color name="oda_outline">#3C4B5D</color>
-    <color name="oda_text_primary">#F4F8FC</color>
-    <color name="oda_text_secondary">#B5C4D4</color>
-    <color name="oda_accent">#1AA7E8</color>
-    <color name="oda_accent_pressed">#0D83BE</color>
-    <color name="oda_on_accent">#06131D</color>
-    <color name="oda_success">#147A61</color>
-    <color name="oda_error">#A84242</color>
-    <color name="settings_surface">#F4F7FA</color>
-    <color name="settings_input">#FFFFFF</color>
-    <color name="settings_outline">#A9B6C5</color>
-    <color name="settings_text_primary">#17212B</color>
-    <color name="settings_text_secondary">#526476</color>
-    <color name="home_light_surface">#E9EFF5</color>
-    <color name="home_light_surface_elevated">#FFFFFF</color>
-    <color name="home_light_outline">#B4C0CD</color>
-    <color name="home_light_text_primary">#17212B</color>
-    <color name="home_light_text_secondary">#526476</color>
+
+    <!-- Highway sign colours: each one is a connection state, never decoration. -->
+    <color name="sign_blue">#0B4EA2</color>
+    <color name="sign_green">#006B3F</color>
+    <color name="sign_yellow">#FFC20E</color>
+    <color name="sign_red">#B3202A</color>
+    <color name="sign_blue_night">#0B2F5F</color>
+    <color name="sign_green_night">#084A2F</color>
+    <color name="sign_yellow_night">#B98A00</color>
+    <color name="sign_red_night">#6E1A21</color>
+
+    <color name="ground_day">#D7DCE0</color>
+    <color name="card_day">#FFFFFF</color>
+    <color name="pressed_day">#C3CBD2</color>
+    <color name="text_day">#14181C</color>
+    <color name="text_soft_day">#4C5862</color>
+
+    <color name="ground_night">#0D1012</color>
+    <color name="card_night">#1B2126</color>
+    <color name="pressed_night">#2D363D</color>
+    <color name="text_night">#EEF2F5</color>
+    <color name="text_soft_night">#A7B2BB</color>
 </resources>

@@ -12,28 +12,8 @@
         android:background="@drawable/rounded">
 
         <LinearLayout
-            android:id="@+id/media_update_dismiss_layout"
-            android:visibility="gone"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center_vertical"
-            android:paddingLeft="40dp"
-            android:layout_weight="1">
-
-            <Button
-                android:id="@+id/media_update_dismiss"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Turn off"
-                android:background="#F1F1F1"
-                android:textColor="#039BE5"/>
-
-        </LinearLayout>
-
-        <LinearLayout
             android:id="@+id/media_update_layout"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="match_parent"
             android:paddingLeft="10dp"
             android:paddingTop="4dp"
@@ -46,9 +26,8 @@
                 android:id="@+id/media_update_source"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#039BE5"
-                android:textSize="12dp"
-                android:text="source" />
+                android:textColor="#FFFFFF"
+                android:textSize="12dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -75,19 +54,19 @@
                         android:id="@+id/media_update_title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:maxLines="1"
-                        android:text="Titolo"
-                        android:textColor="#039BE5"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:textColor="#FFFFFF"
                         android:textSize="30dp" />
 
                         <TextView
                             android:id="@+id/media_update_artist_album"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:maxLines="1"
+                            android:ellipsize="end"
+                        android:singleLine="true"
                             android:includeFontPadding="true"
-                            android:text="Artista - Album"
-                            android:textColor="#039BE5"
+                            android:textColor="#FFFFFF"
                             android:textSize="26dp" />
 
                         <TextView
@@ -112,13 +91,13 @@
         </LinearLayout>
 
         <Button
-            android:id="@+id/media_update_toggle_dismiss"
-            android:layout_width="60dp"
+            android:id="@+id/media_update_close"
+            android:layout_width="96dp"
             android:layout_height="match_parent"
-            android:text="X"
-            android:textSize="30dp"
+            android:text="@string/popup_close"
+            android:textSize="18sp"
             android:background="@color/transparent"
-            android:textColor="#039BE5"/>
+            android:textColor="#FFFFFF"/>
 
     </LinearLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

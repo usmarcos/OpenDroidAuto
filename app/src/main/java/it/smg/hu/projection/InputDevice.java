@@ -17,7 +17,7 @@ import java.util.Map;
 
 import it.smg.hu.config.Settings;
 import it.smg.hu.manager.HondaConnectManager;
-import it.smg.hu.ui.settings.KeymapFragment;
+import it.smg.hu.config.WheelButton;
 import it.smg.libs.common.Log;
 
 public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implements View.OnTouchListener, View.OnKeyListener {
@@ -65,20 +65,9 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
         if (Log.isDebug()) Log.d(TAG, "using toucscreen geometry: " + touchScreenGeometry_);
 
         supportedButtonCodes_ = new HashMap<>();
-        for (KeymapFragment.KeyMap c : KeymapFragment.KeyMap.values()){
-            int k = settings.keymap.key(c.keyName() + "_code");
-            if (k == 0){
-                settings.keymap.key(c.keyName() + "_code", c.defaultValue());
-                k = c.defaultValue();
-            }
-
-            if (k != -1){
-                int v = settings.keymap.key(c.keyName());
-                if (v == 0){
-                    settings.keymap.key(c.keyName(), c.defaultAction());
-                    v = c.defaultAction();
-                }
-                supportedButtonCodes_.put(k, v);
+        for (WheelButton button : WheelButton.values()){
+            if (button.code() != WheelButton.NOT_ASSIGNED){
+                supportedButtonCodes_.put(button.code(), button.action());
             }
         }
 
@@ -182,8 +171,8 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
                 });
             }
 
-            final int plusKeyCode = Settings.instance().keymap.key(KeymapFragment.KeyMap.PLUS.keyName() + "_code");
-            final int minusKeyCode = Settings.instance().keymap.key(KeymapFragment.KeyMap.MINUS.keyName() + "_code");
+            final int plusKeyCode = WheelButton.PLUS.code();
+            final int minusKeyCode = WheelButton.MINUS.code();
 
             if (keyCode == plusKeyCode && Settings.instance().advanced.hondaIntegrationEnabled()){
                 if (event.getAction() == KeyEvent.ACTION_DOWN) { // increase/decrease volume only on action down to prevent double increase/decrease

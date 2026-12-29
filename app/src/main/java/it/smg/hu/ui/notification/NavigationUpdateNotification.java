@@ -35,11 +35,8 @@ public class NavigationUpdateNotification extends Notification {
         super(ctx);
 
         layoutResId_ = R.layout.navigation_update_notification;
-        contentResId_ = R.id.navigation_update_layout;
         viewResId_ = R.id.navigation_update_content;
-        toggleDismissBtnResId_ = R.id.navigation_update_toggle_dismiss;
-        dismissBtnResId_ = R.id.navigation_update_dismiss;
-        dismissLayoutResId_ = R.id.navigation_update_dismiss_layout;
+        closeBtnResId_ = R.id.navigation_update_close;
 
         setOnClickListener(view -> {
             Intent i = new Intent(ctx_.getApplicationContext(), PlayerActivity.class);

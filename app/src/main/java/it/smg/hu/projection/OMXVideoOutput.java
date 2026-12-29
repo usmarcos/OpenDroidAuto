@@ -51,6 +51,9 @@ public class OMXVideoOutput extends VideoOutput /*implements Runnable*/ {
     @Keep
     @Override
     public boolean init() {
+        // Reached again whenever the projection regains focus. Each decoder left behind
+        // would hold one of the few hardware instances this chip has.
+        stop();
         videoCodec_ = new OMXVideoCodec(fps_);
         videoCodec_.setSurface(surfaceView_.getHolder().getSurface(), surfaceView_.getWidth(), surfaceView_.getHeight());
         videoCodec_.init();

@@ -48,15 +48,15 @@ public class DeviceFactory {
     public static IVideoOutput createVideoOutput(SurfaceView surfaceView){
         if (Log.isInfo()) Log.i(TAG, "create video service");
         IVideoOutput videoOutput;
-        if (DeviceUtils.isX86) {
-            if (Log.isInfo()) Log.i(TAG, "Fake Video Output");
-            videoOutput = new FakeVideoOutput(surfaceView);
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN){
-            if (Log.isInfo()) Log.i(TAG, "OMX Video Output Legacy");
-            videoOutput = new OMXVideoOutput(surfaceView);
-        } else {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN){
             if (Log.isInfo()) Log.i(TAG, "Native Video Output");
             videoOutput = new NativeVideoOutput(surfaceView);
+        } else if (DeviceUtils.isX86) {
+            if (Log.isInfo()) Log.i(TAG, "Fake Video Output");
+            videoOutput = new FakeVideoOutput(surfaceView);
+        } else {
+            if (Log.isInfo()) Log.i(TAG, "OMX Video Output Legacy");
+            videoOutput = new OMXVideoOutput(surfaceView);
         }
         return videoOutput;
     }

@@ -45,6 +45,22 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
 
     private static boolean isActive_;
 
+    private boolean surfaceReady_;
+    private boolean focusPending_;
+
+    /** The only way into the projection: refuses to start on top of a session that is still open. */
+    public static boolean launch(Context context, String mode) {
+        if (mode == null || isActive_ || ODAService.isSessionOpen()
+                || !ConnectionManager.instance().isManualStartAllowed()) {
+            return false;
+        }
+        Intent player = new Intent(context, PlayerActivity.class);
+        player.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        player.putExtra("mode", mode);
+        context.startActivity(player);
+        return true;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -73,13 +89,18 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
         }
 
         surfaceView_ = findViewById(R.id.surfaceView);
+        surfaceView_.getHolder().addCallback(this);
+        // For the whole life of the activity: a session that ends while the reverse
+        // camera covers it must still close this window.
+        initReceivers();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (startMode_ == null) {
-            if (Log.isDebug()) Log.d(TAG, "startMode_");
+        if (!isRunning_ && intent.getStringExtra("mode") != null) {
+            startMode_ = intent.getStringExtra("mode");
+            resumeProjection();
         }
     }
 
@@ -135,7 +156,6 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
             AppBadge.instance().dismiss();
         }
 
-        initReceivers();
         isActive_ = true;
     }
 
@@ -161,17 +181,12 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
             hondaManager.sendToBackground();
         }
 
-        // The projection exit must always return to the dashboard cleanly.  A
-        // floating badge here can reopen a half-torn-down PlayerActivity and
-        // create a second Android Auto session.
-        if (AppBadge.instance() != null) {
+        // Only while the session goes on in the background: a badge left after an
+        // exit reopens a projection that no longer exists.
+        if (AppBadge.instance() != null && !isFinishing() && ODAService.isSessionOpen()) {
             AppBadge.instance().show();
         }
 
-        if (localReceiver_ != null) {
-            localBroadcastManager_.unregisterReceiver(localReceiver_);
-            localReceiver_ = null;
-        }
         isActive_ = false;
     }
 
@@ -207,6 +222,7 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
     protected void onDestroy() {
         super.onDestroy();
         if (Log.isDebug()) Log.d(TAG, "onDestroy");
+        localBroadcastManager_.unregisterReceiver(localReceiver_);
     }
 
     private void initReceivers(){
@@ -222,11 +238,15 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
     public void surfaceCreated(SurfaceHolder holder) {}
 
     @Override
-    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {}
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        surfaceReady_ = true;
+        resumeProjection();
+    }
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         if (Log.isDebug()) Log.d(TAG, "surfaceDestroyed");
+        surfaceReady_ = false;
         if (odaService_ != null) {
             odaService_.releaseFocus();
         }
@@ -239,11 +259,27 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
         odaService_ = binder.getService();
 
         isServiceBound_ = true;
+        focusPending_ = true;
+        resumeProjection();
+    }
 
-        if (isRunning_){
-            odaService_.gainFocus();
-        } else {
+    /**
+     * Starts or resumes the video once both the service and the surface exist.
+     * They arrive in either order, and a decoder started without a live surface
+     * crashes when the app returns from the reverse camera.
+     */
+    private void resumeProjection() {
+        if (odaService_ == null || !surfaceReady_ || isFinishing()) {
+            return;
+        }
+        if (!isRunning_) {
+            focusPending_ = false;
             start();
+        } else if (!ODAService.isSessionOpen()) {
+            finish();
+        } else if (focusPending_) {
+            focusPending_ = false;
+            odaService_.gainFocus();
         }
     }
 
@@ -272,16 +308,9 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
             return;
         }
 
-        switch (startMode_){
-            case ODAService.MODE_USB:
-                odaService_.startUsb(surfaceView_, this);
-                break;
-            case ODAService.MODE_WIFI:
-                odaService_.startWifi(surfaceView_, this);
-                break;
-            default:
-                if (Log.isWarn()) Log.w(TAG, "unknown startMode: " + startMode_);
-                return;
+        if (!odaService_.start(startMode_, surfaceView_, this)) {
+            finish();
+            return;
         }
 
         isRunning_ = true;
@@ -308,9 +337,13 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
         public void onReceive(Context context, Intent intent) {
             if (Log.isDebug()) Log.d(TAG, "received action " + intent.getAction());
             if (ODAService.STOP_ACTION.equalsIgnoreCase(intent.getAction())){
+                isRunning_ = false;
+                if (AppBadge.instance() != null) {
+                    AppBadge.instance().dismiss();
+                }
                 finish();
 
-            } else if (ODAService.STOP_VIDEO_INDICATION.equalsIgnoreCase(intent.getAction())){
+            } else if (isActive_ && ODAService.STOP_VIDEO_INDICATION.equalsIgnoreCase(intent.getAction())){
                 moveTaskToBack(true);
             }
         }
@@ -330,7 +363,8 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
             hondaConnectManager.endAudioBinding();
         }
 
-        if (odaService_ != null) {
+        if (odaService_ != null && ODAService.isSessionOpen()) {
+            ConnectionManager.instance().autoStart().userExited();
             ConnectionManager.instance().disconnecting(getString(R.string.connection_user_stopping));
             odaService_.shutdown();
             finish();

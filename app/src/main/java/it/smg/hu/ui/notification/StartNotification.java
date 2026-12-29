@@ -1,7 +1,6 @@
 package it.smg.hu.ui.notification;
 
 import android.content.Context;
-import android.content.Intent;
 import android.view.Gravity;
 
 import it.smg.hu.R;
@@ -32,11 +31,7 @@ public class StartNotification extends Notification {
         viewResId_ = R.id.usb_start_content;
 
         setOnClickListener(view -> {
-            Intent i = new Intent(ctx_.getApplicationContext(), PlayerActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-            i.putExtra("mode", ODAService.MODE_USB);
-//            i.putExtra("mode", ODAService.MODE_WIFI);
-            ctx_.getApplicationContext().startActivity(i);
+            PlayerActivity.launch(ctx_.getApplicationContext(), ODAService.MODE_USB);
             dialog_.dismiss();
         });
     }

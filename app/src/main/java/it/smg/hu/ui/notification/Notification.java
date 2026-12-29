@@ -2,18 +2,19 @@ package it.smg.hu.ui.notification;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
 
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
 import com.google.android.material.behavior.SwipeDismissBehavior;
 
 import it.smg.hu.R;
+import it.smg.hu.ui.PlayerActivity;
 import it.smg.libs.common.Log;
 
 abstract class Notification implements INotification {
@@ -24,49 +25,33 @@ abstract class Notification implements INotification {
 
     protected int layoutResId_;
     protected int viewResId_;
-    protected int toggleDismissBtnResId_;
-    protected int dismissBtnResId_;
-    protected int dismissLayoutResId_;
-    protected int contentResId_;
+    protected int closeBtnResId_;
 
     private boolean isDismissible_;
-    private boolean isTurnedOff_;
+    private volatile boolean isTurnedOff_;
     private int position_;
 
-    private boolean isDismissing;
 
     protected View.OnClickListener onClickListener_;
 
     /* package */ Notification(Context ctx){
         ctx_ = ctx;
         handler_ = new Handler(Looper.getMainLooper());
-        isDismissing = false;
         isDismissible_ = true;
         isTurnedOff_ = false;
         position_ = Gravity.BOTTOM;
     }
 
-    protected void initDismiss(){
-        Button toggleDismissBtn = dialog_.findViewById(toggleDismissBtnResId_);
-        toggleDismissBtn.setOnClickListener(view -> {
-            if (dialog_!= null) {
-                if (!isDismissing) {
-                    dialog_.findViewById(contentResId_).setVisibility(View.GONE);
-                    dialog_.findViewById(dismissLayoutResId_).setVisibility(View.VISIBLE);
-                } else {
-                    dialog_.findViewById(contentResId_).setVisibility(View.VISIBLE);
-                    dialog_.findViewById(dismissLayoutResId_).setVisibility(View.GONE);
-                }
-                isDismissing = true;
-            }
-        });
+    private void initDismiss(){
+        dialog_.findViewById(closeBtnResId_).setOnClickListener(view -> close());
+    }
 
-        Button dismiss = dialog_.findViewById(dismissBtnResId_);
-        dismiss.setOnClickListener(view -> {
-            if (Log.isDebug()) Log.d(tag(), "turn off notification");
-            isTurnedOff_ = true;
+    /** Closed by the driver: updates arrive every second, so it stays off until the projection is opened again. */
+    private void close(){
+        isTurnedOff_ = true;
+        if (dialog_ != null) {
             dialog_.dismiss();
-        });
+        }
     }
 
     protected void initPosition(){
@@ -84,9 +69,7 @@ abstract class Notification implements INotification {
         behavior.setListener(new SwipeDismissBehavior.OnDismissListener() {
             @Override
             public void onDismiss(final View view) {
-                if (dialog_ != null) {
-                    dialog_.dismiss();
-                }
+                close();
             }
 
             @Override
@@ -102,12 +85,18 @@ abstract class Notification implements INotification {
 
     public void show(INotificationEvent event) {
         handler_.post(() -> {
+            // Asked for on a projection thread: the projection may be back by now.
+            if (isTurnedOff_ || PlayerActivity.isActive()) {
+                return;
+            }
 
             if (dialog_ == null) {
                 dialog_ = new Dialog(ctx_, R.style.notificationPopup);
                 dialog_.setContentView(layoutResId_);
                 dialog_.getWindow().setFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
                 dialog_.getWindow().setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT);
+                // An alert window is opaque by default, which leaves black corners.
+                dialog_.getWindow().setFormat(PixelFormat.TRANSLUCENT);
                 dialog_.getWindow().getAttributes().windowAnimations = R.style.animation;
                 dialog_.setCancelable(true);
 

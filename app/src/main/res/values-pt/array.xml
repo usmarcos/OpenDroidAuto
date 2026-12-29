@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="theme_labels">
+        <item>Dia</item>
+        <item>Noite</item>
+    </string-array>
+    <string-array name="map_theme_labels">
+        <item>Sensor de luz do carro</item>
+        <item>Nascer e pôr do sol</item>
+        <item>Sempre de dia</item>
+        <item>Sempre de noite</item>
+    </string-array>
+    <string-array name="keymap_btn_labels">
+        <item>Nada</item>
+        <item>Assistente (alternativo)</item>
+        <item>Menu</item>
+        <item>Início</item>
+        <item>Voltar</item>
+        <item>Telefone</item>
+        <item>Encerrar chamada</item>
+        <item>Para cima</item>
+        <item>Para baixo</item>
+        <item>Esquerda</item>
+        <item>Direita</item>
+        <item>Selecionar</item>
+        <item>Assistente</item>
+        <item>Tocar ou pausar</item>
+        <item>Próxima faixa</item>
+        <item>Faixa anterior</item>
+        <item>Tocar</item>
+        <item>Pausar</item>
+    </string-array>
+</resources>

@@ -2,9 +2,11 @@ package it.smg.hu;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 
 import androidx.multidex.MultiDexApplication;
 
+import it.smg.hu.config.AppLocale;
 import it.smg.hu.config.ODALog;
 import it.smg.hu.config.Settings;
 import it.smg.hu.manager.HondaConnectManager;
@@ -15,6 +17,7 @@ import it.smg.hu.manager.WIFIManager;
 import it.smg.hu.service.ODAService;
 
 import it.smg.hu.ui.notification.AppBadge;
+import it.smg.hu.util.SessionJournal;
 import it.smg.hu.ui.notification.NotificationFactory;
 import it.smg.libs.aasdk.Runtime;
 import it.smg.libs.common.Log;
@@ -67,11 +70,20 @@ public class ODAApplication extends MultiDexApplication {
         Runtime.initLog(new ODALog());
     }
 
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // The system puts its own language back whenever the configuration changes.
+        AppLocale.apply(this);
+    }
+
     public void onCreate() {
         super.onCreate();
 
 //        if (Log.isDebug()) Log.d(TAG, "Initialized jni: " + Runtime.handle());
 
+        AppLocale.apply(this);
+        SessionJournal.init(this);
         HondaPlatform.init(getApplicationContext());
         ConnectionManager.init(getApplicationContext());
         USBManager.init(getApplicationContext());

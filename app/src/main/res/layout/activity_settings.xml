@@ -1,149 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/settingsRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/settings_surface">
+    android:baselineAligned="false"
+    android:orientation="horizontal">
 
-    <LinearLayout
-        android:id="@+id/settingsHeader"
-        android:layout_width="match_parent"
-        android:layout_height="68dp"
-        android:layout_alignParentTop="true"
-        android:background="@color/home_light_surface_elevated"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp">
-
-        <Button
-            android:id="@+id/settingsBackBtn"
-            style="@style/AutomotiveButton"
-            android:layout_width="92dp"
-            android:layout_height="48dp"
-            android:background="@drawable/button_secondary_light"
-            android:text="@string/settings_back"
-            android:textColor="@color/home_light_text_primary"
-            android:textSize="14sp" />
+    <ScrollView
+        android:layout_width="@dimen/nav_width"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:id="@+id/settingsNav"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="16dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/settingsTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/car_settings"
-                android:textColor="@color/home_light_text_primary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/settingsSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_subtitle"
-                android:textColor="@color/home_light_text_secondary"
-                android:textSize="14sp" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/settingsThemeBtn"
-            style="@style/AutomotiveButton"
-            android:layout_width="132dp"
-            android:layout_height="48dp"
-            android:background="@drawable/button_secondary_light"
-            android:text="@string/theme_light"
-            android:textColor="@color/home_light_text_primary"
-            android:textSize="13sp" />
-    </LinearLayout>
+            android:orientation="vertical"
+            android:padding="@dimen/gap" />
+    </ScrollView>
 
     <ScrollView
         android:id="@+id/settingsScroll"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_above="@id/settingsNav"
-        android:layout_below="@id/settingsHeader"
-        android:fillViewport="true"
-        android:paddingLeft="16dp"
-        android:paddingTop="10dp"
-        android:paddingRight="16dp"
-        android:paddingBottom="10dp">
+        android:layout_weight="1">
 
-        <FrameLayout
-            android:id="@+id/main_content"
+        <LinearLayout
+            android:id="@+id/settingsRows"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/settings_surface" />
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/gap"
+            android:paddingLeft="@dimen/sign_padding"
+            android:paddingRight="@dimen/sign_padding"
+            android:paddingTop="@dimen/gap" />
     </ScrollView>
-
-    <LinearLayout
-        android:id="@+id/settingsNav"
-        android:layout_width="match_parent"
-        android:layout_height="72dp"
-        android:layout_alignParentBottom="true"
-        android:background="@color/home_light_surface_elevated"
-        android:gravity="center"
-        android:orientation="horizontal"
-        android:paddingLeft="12dp"
-        android:paddingRight="12dp">
-
-        <ImageButton
-            android:id="@+id/car_settings"
-            android:layout_width="116dp"
-            android:layout_height="56dp"
-            android:background="@drawable/button_secondary_light"
-            android:contentDescription="@string/car_settings"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/car_settings" />
-
-        <ImageButton
-            android:id="@+id/video_settings"
-            android:layout_width="116dp"
-            android:layout_height="56dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/button_secondary_light"
-            android:contentDescription="@string/video_settings"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/video_settings" />
-
-        <ImageButton
-            android:id="@+id/conn_settings"
-            android:layout_width="116dp"
-            android:layout_height="56dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/button_secondary_light"
-            android:contentDescription="@string/conn_settings"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/connectivity_settings" />
-
-        <ImageButton
-            android:id="@+id/keymap_settings"
-            android:layout_width="116dp"
-            android:layout_height="56dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/button_secondary_light"
-            android:contentDescription="@string/keymap_settings"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/keymap_settings" />
-
-        <ImageButton
-            android:id="@+id/advanced_settings"
-            android:layout_width="116dp"
-            android:layout_height="56dp"
-            android:layout_marginLeft="8dp"
-            android:background="@drawable/button_secondary_light"
-            android:contentDescription="@string/advanced_settings"
-            android:padding="8dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/advanced_settings" />
-    </LinearLayout>
-</RelativeLayout>
+</LinearLayout>

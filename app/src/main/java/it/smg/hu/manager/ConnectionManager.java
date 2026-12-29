@@ -18,6 +18,8 @@ public final class ConnectionManager {
     private final LocalBroadcastManager broadcastManager_;
     private String lastMessage_;
 
+    private final AutoStartPolicy autoStart_ = new AutoStartPolicy();
+
     private ConnectionManager(Context context) {
         broadcastManager_ = LocalBroadcastManager.getInstance(context.getApplicationContext());
     }
@@ -30,6 +32,10 @@ public final class ConnectionManager {
 
     public static ConnectionManager instance() {
         return instance_;
+    }
+
+    public AutoStartPolicy autoStart() {
+        return autoStart_;
     }
 
     public synchronized ConnectionState state() {
@@ -80,6 +86,7 @@ public final class ConnectionManager {
     }
 
     public synchronized void userExited(String message) {
+        autoStart_.userExited();
         policy_.userExited();
         publish(message);
     }

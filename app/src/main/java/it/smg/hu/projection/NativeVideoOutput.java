@@ -53,6 +53,7 @@ public class NativeVideoOutput extends VideoOutput implements Runnable {
     @Keep
     @Override
     public boolean init() {
+        stop();
         try {
             Surface surface = surfaceView_.getHolder().getSurface();
             int width = surfaceView_.getWidth();

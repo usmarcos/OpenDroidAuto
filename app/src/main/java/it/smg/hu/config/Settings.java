@@ -311,6 +311,12 @@ public class Settings {
         public final static boolean CONN_ENABLED_AD2P_DEFAULT_VALUE = true;
         public final static boolean CONN_ENABLED_HFP_DEFAULT_VALUE = true;
 
+        public final static String CONN_AUTO_START = "conn_auto_start";
+        public final static boolean CONN_AUTO_START_DEFAULT_VALUE = true;
+
+        public boolean autoStart(){
+            return get(CONN_AUTO_START, CONN_AUTO_START_DEFAULT_VALUE);
+        }
 
         public boolean enableA2dp(){
             return SP.getBoolean(CONN_ENABLED_AD2P, CONN_ENABLED_AD2P_DEFAULT_VALUE);
@@ -646,6 +652,12 @@ public class Settings {
 
         public void darkTheme(boolean enabled) {
             set(DARK_THEME, enabled);
+        }
+
+        public static final String LANGUAGE = "language";
+
+        public String language() {
+            return get(LANGUAGE, AppLocale.AUTO);
         }
     }
 
