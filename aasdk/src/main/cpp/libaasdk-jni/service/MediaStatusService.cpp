@@ -7,6 +7,7 @@ namespace service
     MediaStatusService::MediaStatusService(aasdk::io::ioService& ioService, aasdk::messenger::IMessenger::Pointer messenger, projection::IMediaStatusEvent::Pointer mediaEvent, IServiceEventHandler::Pointer serviceEventHandler)
             : strand_(ioService)
             , channel_(std::make_shared<aasdk::channel::av::MediaStatusServiceChannel>(strand_, std::move(messenger)))
+            , serviceEventHandler_(serviceEventHandler)
             , isRunning_(false)
     {
         this->mediaEvent_ = mediaEvent;
@@ -65,6 +66,12 @@ namespace service
     {
         if (!isRunning_){
             if (Log::isWarn()) Log_w("Received error %s but is not running (maybe is stopping?), ignore it", e.what());
+            return;
+        }
+        // Song and route details are only informative. Phones leave fields out, and that
+        // is no reason to end the projection.
+        if (e == aasdk::error::ErrorCode::PARSE_PAYLOAD){
+            if (Log::isWarn()) Log_w("incomplete status message ignored");
             return;
         }
 //        Log_e("channel error: %s", e.what());

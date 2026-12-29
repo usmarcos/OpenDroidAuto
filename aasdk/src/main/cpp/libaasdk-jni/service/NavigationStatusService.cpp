@@ -80,6 +80,12 @@ namespace service
             if (Log::isWarn()) Log_w("Received error %s but is not running (maybe is stopping?), ignore it", e.what());
             return;
         }
+        // Song and route details are only informative. Phones leave fields out, and that
+        // is no reason to end the projection.
+        if (e == aasdk::error::ErrorCode::PARSE_PAYLOAD){
+            if (Log::isWarn()) Log_w("incomplete status message ignored");
+            return;
+        }
 //        Log_e("channel error: %s", e.what());
         serviceEventHandler_->onError(e);
     }
