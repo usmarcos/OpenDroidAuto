@@ -39,7 +39,8 @@ status_t OMXDecoder::init(){
         uint32_t flags = OMXCodec::kHardwareCodecsOnly;
         decoder_ = OMXCodec::Create(client_->interface(), source_->getFormat(), false, source_,
                                     nullptr, flags, nativeWindow_);
-        status_ = decoder_->start();
+        // Null when every hardware decoder is taken or the media server is restarting.
+        status_ = decoder_ == nullptr ? NO_INIT : decoder_->start();
 
         if (Log::isInfo()) Log_i("decoder started %d", status_);
     }
@@ -49,8 +50,10 @@ status_t OMXDecoder::init(){
 
 void OMXDecoder::stop(){
     if (Log::isInfo()) Log_i("stop decoder");
-    status_t ret = decoder_->stop();
-    if (Log::isDebug()) Log_d("stopped %d", ret);
+    if (decoder_ != nullptr) {
+        status_t ret = decoder_->stop();
+        if (Log::isDebug()) Log_d("stopped %d", ret);
+    }
     if (Log::isInfo()) Log_i("disconnect client");
     client_->disconnect();
     if (Log::isDebug()) Log_d("stopped");

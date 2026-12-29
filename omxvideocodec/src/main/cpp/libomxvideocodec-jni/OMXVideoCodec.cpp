@@ -85,8 +85,13 @@ void OMXVideoCodec::init_omxDecoderThread() {
     omxDecoderCond_.notify_one();
 
     while (!decoderThreadQuitFlag_) {
-        status_t ret = omxDecoder_->read();
+        status_t ret = omxDecoder_->getStatus() == OK ? omxDecoder_->read() : NO_INIT;
         if (Log::isVerbose()) Log_v("omxDecoder_ read ret = %d", ret);
+        if (ret != OK && ret != INFO_FORMAT_CHANGED) {
+            // A failed decoder or a lost surface returns at once, every time: without
+            // a pause this loop takes a whole core until the session ends.
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
     }
 
     if (Log::isInfo()) Log_i("omxDecoderThread ends");
