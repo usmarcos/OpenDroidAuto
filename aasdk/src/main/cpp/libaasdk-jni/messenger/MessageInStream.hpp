@@ -22,6 +22,7 @@ public:
 
     void startReceive(ReceivePromise::Pointer promise) override;
     void stop() override;
+    void release() override;
 private:
     using std::enable_shared_from_this<MessageInStream>::shared_from_this;
 

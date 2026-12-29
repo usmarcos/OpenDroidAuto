@@ -170,6 +170,12 @@ void MessageInStream::receiveFramePayloadHandler(const common::DataConstBuffer& 
     }
 }
 
+void MessageInStream::release() {
+    promise_.reset();
+    message_.reset();
+    messageBuffer_.clear();
+}
+
 void MessageInStream::stop() {
     if(Log::isVerbose()) Log_v("stop");
     isStopping_ = true;

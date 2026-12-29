@@ -283,8 +283,10 @@ void AndroidAutoEntity::schedulePing()
                       if(error != aasdk::error::ErrorCode::OPERATION_ABORTED &&
                          error != aasdk::error::ErrorCode::OPERATION_IN_PROGRESS)
                       {
+                          // A silent phone is a lost link, not a goodbye: reported as an
+                          // error so the session is recovered instead of closed.
                           Log_e("ping timer exceeded");
-                          this->triggerQuit();
+                          this->triggerQuitOnError(error);
                       }
                   });
 

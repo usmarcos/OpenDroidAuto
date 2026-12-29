@@ -1,6 +1,7 @@
 #include <error/Error.hpp>
 #include <Log.h>
 #include "LibUsbEndpoint.h"
+#include <chrono>
 
 
 namespace aasdk
@@ -72,13 +73,18 @@ void LibUsbEndpoint::transfer(libusb_transfer *transfer, Promise::Pointer promis
         // transfer is submitted. Register it first: otherwise an immediately
         // completed transfer is discarded by transferHandler(), leaving the
         // protocol stream one frame behind (which later surfaces as SSL_READ).
+        // Submitting under the same lock keeps cancelTransfers() from closing the
+        // endpoint between the check and the submit. A null handle means the device
+        // is already closed, and libusb would dereference it.
+        int submitResult = LIBUSB_ERROR_NO_DEVICE;
         {
             std::lock_guard<std::mutex> lock(transfersMutex_);
             transfers_.insert(std::make_pair(transfer, PendingTransfer{std::move(promise), std::move(self)}));
+            if (!closed_ && transfer->dev_handle != nullptr) {
+                submitResult = libusb_submit_transfer(transfer);
+            }
         }
 
-        if (Log::isVerbose()) Log_v("libusb_submit_transfer");
-        auto submitResult = libusb_submit_transfer(transfer);
         if (Log::isVerbose()) Log_v("libusb_submit_transfer %d", submitResult);
 
         if(submitResult != LIBUSB_SUCCESS) {
@@ -120,11 +126,19 @@ void LibUsbEndpoint::cancelTransfers()
     // deadlock, since teardown is itself reached from io_service threads.
     //
     // libusb_cancel_transfer only flags the transfer; the completion callback
-    // still arrives later on libusb's thread, so holding the mutex here cannot
-    // deadlock against transferHandler().
-    std::lock_guard<std::mutex> lock(transfersMutex_);
+    // still arrives later on libusb's thread, which takes the mutex released by
+    // the wait below.
+    std::unique_lock<std::mutex> lock(transfersMutex_);
+    closed_ = true;
     for(const auto& transfer : transfers_) {
         libusb_cancel_transfer(transfer.first);
+    }
+
+    // The caller frees the buffers, the io_service and the device handle next, so
+    // every completion has to land first. Bounded: a wedged controller must not
+    // hang the teardown.
+    if (!transfersDrained_.wait_for(lock, std::chrono::milliseconds(1500), [this]() { return transfers_.empty(); })) {
+        Log_e("%zu usb transfers still pending after cancel", transfers_.size());
     }
 }
 
@@ -148,6 +162,9 @@ void LibUsbEndpoint::transferHandler(libusb_transfer *transfer) {
         promise = std::move(pendingIt->second.promise);
         self = std::move(pendingIt->second.self);
         endpoint->transfers_.erase(pendingIt);
+        if (endpoint->transfers_.empty()) {
+            endpoint->transfersDrained_.notify_all();
+        }
     }
 
     const auto status = transfer->status;

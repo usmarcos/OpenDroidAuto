@@ -11,7 +11,7 @@ JPinger::JPinger(JNIEnv *env, jobject jpinger, int duration)
 }
 
 JPinger::~JPinger() {
-//    pinger_.reset();
+    pinger_->release();
 }
 
 JPinger::Pointer JPinger::getJPinger(JNIEnv *env, jobject jpinger) {

@@ -138,6 +138,13 @@ void Messenger::rejectSendPromiseQueue(const error::Error& e)
     }
 }
 
+void Messenger::release()
+{
+    channelSendPromiseQueue_.clear();
+    channelReceivePromiseQueue_.clear();
+    messageInStream_->release();
+}
+
 void Messenger::stop()
 {
     if (Log::isInfo()) Log_i("Stop messenger");

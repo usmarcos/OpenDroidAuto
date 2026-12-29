@@ -60,6 +60,12 @@ void Transport::distributeReceivedData() {
     }
 }
 
+void Transport::release()
+{
+    receiveQueue_.clear();
+    sendQueue_.clear();
+}
+
 void Transport::rejectReceivePromises(const error::Error& e)
 {
     for(auto& queueElement : receiveQueue_)

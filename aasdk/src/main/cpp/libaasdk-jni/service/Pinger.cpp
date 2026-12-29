@@ -64,6 +64,11 @@ void Pinger::onTimerExceeded(const boost::system::error_code& error)
     promise_.reset();
 }
 
+void Pinger::release()
+{
+    promise_.reset();
+}
+
 void Pinger::cancel()
 {
     cancelled_ = true;

@@ -26,6 +26,7 @@ JMessenger::JMessenger(JNIEnv *env, jobject jmessenger, aasdk::transport::ITrans
 
 JMessenger::~JMessenger() {
     if (Log::isVerbose()) Log_v("destructor");
+    messenger_->release();
     messenger_.reset();
 }
 

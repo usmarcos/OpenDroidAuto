@@ -22,6 +22,7 @@ ITransport::Pointer JTCPTransport::getTransport() {
 
 JTCPTransport::~JTCPTransport() {
     if (Log::isVerbose()) Log_v("destructor");
+    transport_->release();
     transport_.reset();
 }
 

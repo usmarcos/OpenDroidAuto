@@ -18,6 +18,8 @@ public:
 
     virtual void startReceive(ReceivePromise::Pointer promise) = 0;
     virtual void stop() = 0;
+    /** See ITransport::release(). */
+    virtual void release() = 0;
 };
 
 }

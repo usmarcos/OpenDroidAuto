@@ -20,7 +20,7 @@ ITransport::Pointer JUSBTransport::getTransport() {
 }
 
 JUSBTransport::~JUSBTransport() {
-//    transport_.reset();
+    transport_->release();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////

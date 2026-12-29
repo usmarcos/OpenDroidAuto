@@ -13,6 +13,7 @@ public:
     void ping(Promise::Pointer promise) override;
     void pong() override;
     void cancel() override;
+    void release() override;
 
 private:
     using std::enable_shared_from_this<Pinger>::shared_from_this;

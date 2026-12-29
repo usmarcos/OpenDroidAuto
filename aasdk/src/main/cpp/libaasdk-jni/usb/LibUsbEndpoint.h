@@ -2,6 +2,7 @@
 
 #include <unordered_map>
 #include <memory>
+#include <condition_variable>
 #include <mutex>
 #include <boost/asio.hpp>
 #include <usb/IUSBEndpoint.hpp>
@@ -51,6 +52,9 @@ private:
     // (cancel). A plain mutex rather than the strand, so cancelling cannot depend
     // on an io_service that is about to stop - see cancelTransfers().
     std::mutex transfersMutex_;
+    std::condition_variable transfersDrained_;
+    // Guarded by transfersMutex_. Set once by cancelTransfers(); nothing is submitted after it.
+    bool closed_ = false;
 };
 
 }

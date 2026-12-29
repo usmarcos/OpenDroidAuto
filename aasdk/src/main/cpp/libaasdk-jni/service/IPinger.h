@@ -15,6 +15,8 @@ namespace service
         virtual void ping(Promise::Pointer promise) = 0;
         virtual void pong() = 0;
         virtual void cancel() = 0;
+        /** See ITransport::release(). */
+        virtual void release() = 0;
     };
 
 }

@@ -23,6 +23,11 @@ public:
     virtual void receive(size_t size, ReceivePromise::Pointer promise) = 0;
     virtual void send(common::Data data, SendPromise::Pointer promise) = 0;
     virtual void stop() = 0;
+    /**
+     * Drops the pending promises. They hold this object and the ones that own it, so
+     * without this no session is ever freed. Call only after the io_service threads ended.
+     */
+    virtual void release() = 0;
 };
 
 }

@@ -23,6 +23,7 @@ Cryptor::Cryptor(transport::ISSLWrapper::Pointer sslWrapper)
 
 Cryptor::~Cryptor(){
     if (Log::isVerbose()) Log_v("destructor");
+    deinit();
     sslWrapper_.reset();
 }
 

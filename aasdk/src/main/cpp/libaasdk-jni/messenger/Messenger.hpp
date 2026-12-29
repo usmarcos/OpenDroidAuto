@@ -20,6 +20,7 @@ public:
     void enqueueReceive(ChannelId channelId, ReceivePromise::Pointer promise) override;
     void enqueueSend(Message::Pointer message, SendPromise::Pointer promise) override;
     void stop() override;
+    void release() override;
     void startReceive() override;
 
 private:
