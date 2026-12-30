@@ -146,6 +146,19 @@ int LibUsbDevice::releaseInterface(uint8_t bInterfaceNumber){
     return result;
 }
 
+int LibUsbDevice::configureDevice() {
+    if (handle_ == nullptr) {
+        return LIBUSB_ERROR_NO_DEVICE;
+    }
+
+    // The only configuration an Android phone has.
+    int result = libusb_set_configuration(handle_, 1);
+    if (result < LIBUSB_SUCCESS) {
+        Log_e("libusb_set_configuration failed:(%d / %s)", result, libusb_error_name(result));
+    }
+    return result;
+}
+
 int LibUsbDevice::resetDevice() {
     if (handle_ == nullptr) {
         if (Log::isWarn()) Log_w("libusb_reset_device skipped: device handle already closed");

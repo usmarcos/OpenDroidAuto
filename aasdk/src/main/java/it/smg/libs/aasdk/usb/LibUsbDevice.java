@@ -27,6 +27,7 @@ public final class LibUsbDevice {
     private native int nativeDeviceDescriptor();
     private native int nativeOpen(int fd);
     private native void nativeClose();
+    private native int nativeConfigureDevice();
     private native int nativeResetDevice();
     private native byte[] nativeManufacter();
     private native byte[] nativeProduct();
@@ -94,15 +95,14 @@ public final class LibUsbDevice {
         }
     }
 
+    /** Selects the active configuration again. No interface may be claimed. */
+    public int configure(){
+        return usbConnection_ == null ? LibUsb.ERROR_NO_DEVICE : nativeConfigureDevice();
+    }
+
     /** Resets the USB device after all endpoint transfers have been stopped. */
-    public boolean reset(){
-        if (usbConnection_ == null) {
-            if (Log.isWarn()) Log.w(TAG, "cannot reset a closed USB connection");
-            return false;
-        }
-        int code = nativeResetDevice();
-        if (Log.isInfo()) Log.i(TAG, "device reset completed with code " + code);
-        return code == LibUsb.SUCCESS;
+    public int reset(){
+        return usbConnection_ == null ? LibUsb.ERROR_NO_DEVICE : nativeResetDevice();
     }
 
     public UsbDevice originalDevice(){

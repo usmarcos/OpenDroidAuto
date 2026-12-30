@@ -35,10 +35,10 @@ public class USBManager {
 
     /** Long enough for Android to show its own confirmation or open the default app first. */
     private static final int PERMISSION_HINT_SCAN = 3;
-    /** A reset makes the phone leave and return on its own; that is not the driver unplugging it. */
-    private static final long RESET_REENUMERATION_MS = 5000L;
-    /** After a transport error the kernel may still be removing an unplugged phone. */
-    private static final long UNPLUG_SETTLE_MS = 700L;
+    /** A released phone leaves and returns on its own; that is not the driver unplugging it. */
+    private static final long RELEASE_REENUMERATION_MS = 5000L;
+    /** Also lets the kernel finish removing an unplugged phone before the port is reset. */
+    private static final long LEAVE_TIMEOUT_MS = 1500L;
 
     private static final String MANUFACTURER = "Android";
     private static final String MODEL = "Android Auto";
@@ -67,7 +67,14 @@ public class USBManager {
     private boolean aoapSwitching_;
     /** Device in use by the native session, which closes it once its transfers are drained. */
     private LibUsbDevice sessionDevice_;
-    private volatile long resetAt_ = -RESET_REENUMERATION_MS;
+    /**
+     * This process put the phone in accessory mode and no session has used it yet. Without it,
+     * a phone in that mode still belongs to a session that ended or died with the process, and
+     * Android Auto on the phone never answers a new one.
+     */
+    private boolean accessoryFresh_;
+    private boolean releasingAccessory_;
+    private volatile long releasedAt_ = -RELEASE_REENUMERATION_MS;
     private final LocalBroadcastManager localBroadcastManager_;
 
     private static USBManager instance_;
@@ -181,11 +188,21 @@ public class USBManager {
             return;
         }
 
+        if (!askPermission && keepsFailure()) {
+            return;
+        }
         ConnectionManager.instance().transportAvailable("modeUSB", ctx_.getString(R.string.connection_usb_detected));
         if (!askPermission && ConnectionManager.instance().autoStart().isHeld()) {
             return;
         }
         beginAoapSwitch(device);
+    }
+
+    /** The failure stays on screen when nothing is going to retry by itself. */
+    private static boolean keepsFailure() {
+        ConnectionManager connection = ConnectionManager.instance();
+        return connection.state() == ConnectionState.ERROR
+                && !connection.autoStart().shouldStart(Settings.instance().connectivity.autoStart());
     }
 
     public void onUsbPermissionResult(UsbDevice device, boolean granted) {
@@ -214,9 +231,12 @@ public class USBManager {
         SessionJournal.record("usb detached " + describe(device));
         boolean expectedAoapReenumeration = false;
         boolean activeDeviceDetached = false;
-        boolean causedByReset = SystemClock.elapsedRealtime() - resetAt_ < RESET_REENUMERATION_MS;
+        boolean released = justReleased();
         synchronized (deviceLock_) {
             int deviceId = device.getDeviceId();
+            if (checkAOAPDevice(device)) {
+                accessoryFresh_ = false;
+            }
             if (pendingPermissionDeviceId_ == deviceId) {
                 pendingPermissionDeviceId_ = -1;
             }
@@ -238,10 +258,10 @@ public class USBManager {
             if (Log.isInfo()) Log.i(TAG, "USB source detached while waiting for AOAP re-enumeration");
             return;
         }
-        if (!causedByReset && isPhone(device)) {
+        if (!released && isPhone(device)) {
             ConnectionManager.instance().autoStart().unplugged();
         }
-        if (activeDeviceDetached) {
+        if (activeDeviceDetached && (!released || ODAService.isSessionOpen())) {
             ConnectionManager.instance().detached("modeUSB", ctx_.getString(R.string.connection_usb_disconnected));
             localBroadcastManager_.sendBroadcast(new Intent(DETACH_AOAP_DEVICE));
             NotificationFactory.instance().dismissAll();
@@ -307,6 +327,9 @@ public class USBManager {
                     mainHandler_.post(() -> handleUsbAttached(device));
                     return;
                 }
+                synchronized (deviceLock_) {
+                    accessoryFresh_ = true;
+                }
                 if (requestAOAP(device)) {
                     break;
                 }
@@ -365,13 +388,21 @@ public class USBManager {
     private void attachAoapDevice(UsbDevice device) {
         LibUsbDevice attachedDevice;
         synchronized (deviceLock_) {
-            if (attachedDeviceId_ == device.getDeviceId() && usbDevice_ != null) {
+            if (releasingAccessory_ || (attachedDeviceId_ == device.getDeviceId() && usbDevice_ != null)) {
                 return;
             }
             invalidateAoapOperationLocked();
             closeUsbDeviceLocked();
             lastDevice_ = device;
             pendingPermissionDeviceId_ = -1;
+            if (!accessoryFresh_) {
+                releasingAccessory_ = true;
+                if (!keepsFailure() && !ConnectionManager.instance().autoStart().isHeld()) {
+                    ConnectionManager.instance().switchingToAoap(ctx_.getString(R.string.connection_usb_preparing));
+                }
+                usbExecutor_.execute(() -> releaseAccessory(device));
+                return;
+            }
             attachedDevice = libUsb_.createDevice(device, usbManager_);
             usbDevice_ = attachedDevice;
             attachedDeviceId_ = attachedDevice == null ? -1 : device.getDeviceId();
@@ -382,11 +413,8 @@ public class USBManager {
             return;
         }
         SessionJournal.record("phone ready " + describe(device));
-        ConnectionManager connection = ConnectionManager.instance();
-        // Keeps the failure on screen when nothing is going to retry by itself.
-        if (connection.state() != ConnectionState.ERROR
-                || connection.autoStart().shouldStart(Settings.instance().connectivity.autoStart())) {
-            connection.transportAvailable("modeUSB", ctx_.getString(R.string.connection_usb_ready));
+        if (!keepsFailure()) {
+            ConnectionManager.instance().transportAvailable("modeUSB", ctx_.getString(R.string.connection_usb_ready));
         }
 
         Intent aoapDeviceIntent = new Intent(ctx_, UsbReceiver.class);
@@ -394,6 +422,69 @@ public class USBManager {
         aoapDeviceIntent.putExtra(UsbManager.EXTRA_DEVICE, device);
         ctx_.sendBroadcast(aoapDeviceIntent);
         localBroadcastManager_.sendBroadcast(aoapDeviceIntent);
+    }
+
+    /**
+     * Sends the phone back to its normal mode, from where it is switched again and Android Auto
+     * starts over. Android leaves accessory mode when it is configured without a new accessory
+     * request. A port reset does the same but is rougher on these old kernels, so it is only the
+     * second attempt.
+     */
+    private void releaseAccessory(UsbDevice device) {
+        boolean left = false;
+        String steps = "";
+        try {
+            LibUsbDevice phone = libUsb_.createDevice(device, usbManager_);
+            boolean open = phone.open();
+            if (open) {
+                int code = phone.configure();
+                if (code != LibUsb.ERROR_NO_DEVICE) {
+                    releasedAt_ = SystemClock.elapsedRealtime();
+                }
+                steps = ", configure " + code;
+            }
+            // A phone that was just replugged leaves by itself and may refuse to open.
+            left = waitUntilGone(device);
+            if (open && !left) {
+                steps += ", reset " + phone.reset();
+                left = waitUntilGone(device);
+            }
+            phone.close();
+        } catch (Throwable error) {
+            Log.e(TAG, "Error releasing the phone", error);
+        }
+        SessionJournal.record((left ? "phone released" : "phone not released") + steps);
+
+        boolean released = left;
+        mainHandler_.post(() -> {
+            synchronized (deviceLock_) {
+                releasingAccessory_ = false;
+                // Nothing else can be done for it, and older phones restart Android Auto in place.
+                if (!released) {
+                    accessoryFresh_ = true;
+                }
+            }
+            if (released) {
+                rescanAfterSession();
+            } else {
+                handleUsbAttached(device);
+            }
+        });
+    }
+
+    private boolean waitUntilGone(UsbDevice device) {
+        long deadline = SystemClock.elapsedRealtime() + LEAVE_TIMEOUT_MS;
+        while (findDeviceById(device.getDeviceId()) != null) {
+            if (SystemClock.elapsedRealtime() > deadline) {
+                return false;
+            }
+            SystemClock.sleep(50);
+        }
+        return true;
+    }
+
+    private boolean justReleased() {
+        return SystemClock.elapsedRealtime() - releasedAt_ < RELEASE_REENUMERATION_MS;
     }
 
     private UsbDevice findDeviceById(int deviceId) {
@@ -459,28 +550,14 @@ public class USBManager {
     public LibUsbDevice acquireSessionDevice() {
         synchronized (deviceLock_) {
             sessionDevice_ = usbDevice_;
+            accessoryFresh_ = false;
             return sessionDevice_;
         }
     }
 
-    /**
-     * Closes the device of a session whose native side is already gone.
-     *
-     * The reset makes the phone leave accessory mode so Android Auto can start
-     * again without replugging. It is skipped for a phone that is being unplugged:
-     * resetting a port while the kernel removes the device can wedge the USB
-     * driver of these old kernels.
-     */
-    public void finishSession(LibUsbDevice sessionDevice, boolean linkLost) {
-        if (linkLost) {
-            SystemClock.sleep(UNPLUG_SETTLE_MS);
-        }
+    /** Closes the device of a session whose native side is already gone; the next scan releases the phone. */
+    public void finishSession(LibUsbDevice sessionDevice) {
         try {
-            if (findDeviceById(sessionDevice.originalDevice().getDeviceId()) != null) {
-                SessionJournal.record("usb reset");
-                resetAt_ = SystemClock.elapsedRealtime();
-                sessionDevice.reset();
-            }
             sessionDevice.close();
         } catch (Throwable error) {
             Log.e(TAG, "Error closing completed USB session", error);
@@ -496,15 +573,15 @@ public class USBManager {
         }
     }
 
-    /** Finds the phone again after a session, or reports that it is gone. */
+    /** Finds the phone again after a session or a release, or reports that it is gone. */
     public void rescanAfterSession() {
-        boolean reset = SystemClock.elapsedRealtime() - resetAt_ < RESET_REENUMERATION_MS;
-        mainHandler_.postDelayed(this::rescanAttachedDevices, reset ? 2500L : 750L);
+        boolean released = justReleased();
+        mainHandler_.postDelayed(this::rescanAttachedDevices, released ? 2500L : 750L);
         mainHandler_.postDelayed(() -> {
-            if (!ODAService.isSessionOpen() && !rescanAttachedDevices()) {
+            if (!ODAService.isSessionOpen() && !rescanAttachedDevices() && !justReleased()) {
                 ConnectionManager.instance().detached("modeUSB", ctx_.getString(R.string.connection_usb_disconnected));
             }
-        }, reset ? 5000L : 1500L);
+        }, released ? RELEASE_REENUMERATION_MS : 1500L);
     }
 
     private static boolean isPhone(UsbDevice device) {

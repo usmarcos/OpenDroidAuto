@@ -91,7 +91,7 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
         public void onReceive(Context context, Intent intent) {
             Session session = session_;
             if (session != null && MODE_USB.equals(session.mode)) {
-                close(session, true);
+                close(session);
             }
         }
     };
@@ -245,8 +245,9 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
         if (session == null || session != session_ || session.closing) {
             return;
         }
+        SessionJournal.record(session.userAsked ? "driver left" : "phone ended the session");
         ConnectionManager.instance().userExited(getString(R.string.connection_user_stopped));
-        close(session, false);
+        close(session);
     }
 
     private void fail(Session session, String message) {
@@ -267,11 +268,11 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
         } else {
             connection.failed(message);
         }
-        close(session, true);
+        close(session);
     }
 
     /** Main thread. Every way out of a session ends here, and only the first one counts. */
-    private void close(Session session, boolean linkLost) {
+    private void close(Session session) {
         if (session == null || session != session_ || session.closing) {
             return;
         }
@@ -285,12 +286,12 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
             }
         }
         sessionHandler_.post(() -> {
-            tearDown(session, linkLost);
+            tearDown(session);
             mainHandler_.post(() -> closed(session));
         });
     }
 
-    private void tearDown(Session session, boolean linkLost) {
+    private void tearDown(Session session) {
         sessionHandler_.removeCallbacks(recordMemory_);
         SessionJournal.record("session closing");
         AndroidAutoEntity entity = session.entity;
@@ -308,7 +309,7 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
             }
         }
         if (session.usbDevice != null) {
-            usbManager_.finishSession(session.usbDevice, linkLost);
+            usbManager_.finishSession(session.usbDevice);
         }
         SessionJournal.recordMemory(SessionJournal.CLOSED);
     }
@@ -332,7 +333,7 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
     public void onDestroy() {
         if (Log.isDebug()) Log.d(TAG, "onDestroy");
         localBroadcastManager_.unregisterReceiver(unplugReceiver_);
-        close(session_, false);
+        close(session_);
         super.onDestroy();
     }
 

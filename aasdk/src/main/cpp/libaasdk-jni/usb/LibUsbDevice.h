@@ -24,6 +24,7 @@ public:
 
     int open(int fd);
     void close();
+    int configureDevice();
     int resetDevice();
     DeviceHandle handle();
 
