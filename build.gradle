@@ -10,7 +10,7 @@ ext {
     minSdk = 15
     targetSdk = 15
     versionCode = 200700 // major (x)-minor (xxx)-fix (xx)
-    versionName =  "2.7.0"
+    versionName =  "2.7.0-beta.2"
     // -PodaAbi=x86 builds for the Android 4.0.4 emulator; head units are ARM.
     SupportedABIs = [findProperty('odaAbi') ?: 'armeabi-v7a']
     ndkVersion = '17.2.4988734'
