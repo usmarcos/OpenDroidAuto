@@ -31,7 +31,8 @@ public:
 private:
     void init_omxDecoderThread();
 
-    OMXSource::Pointer omxSource_;
+    // Holds the source when no decoder could be created: the failed attempt was its only owner.
+    sp<OMXSource> omxSource_;
     OMXDecoder::Pointer omxDecoder_;
 
     std::thread omxDecoderThread_;

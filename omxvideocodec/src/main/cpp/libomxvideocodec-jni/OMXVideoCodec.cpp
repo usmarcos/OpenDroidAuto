@@ -10,8 +10,7 @@
 #include <iomanip>
 
 OMXVideoCodec::OMXVideoCodec()
-    : omxSource_(nullptr)
-    , omxDecoder_(nullptr)
+    : omxDecoder_(nullptr)
     , fps_(0)
     , decoderThreadInitialized_(false)
     , decoderThreadQuitFlag_(false){
@@ -23,8 +22,6 @@ OMXVideoCodec::~OMXVideoCodec() {
     if (Log::isDebug()) Log_d("delete decoder");
     delete omxDecoder_;
     omxDecoder_ = nullptr;
-
-    omxSource_ = nullptr;
 }
 
 status_t OMXVideoCodec::init(int fps){
@@ -72,11 +69,11 @@ void OMXVideoCodec::init_omxDecoderThread() {
 
     omxSource_ = new OMXSource(screenSize_.width, screenSize_.height, fps_);
 
-    if (Log::isDebug()) Log_d("Created OMXSource %p", omxSource_);
+    if (Log::isDebug()) Log_d("Created OMXSource %p", omxSource_.get());
 
     omxDecoder_ = new OMXDecoder();
     omxDecoder_->setNativeWindow(nativeWindow_);
-    omxDecoder_->setSource(omxSource_);
+    omxDecoder_->setSource(omxSource_.get());
     omxDecoder_->init();
 
     std::unique_lock<std::mutex> codeclock(codecMutex_);
@@ -113,7 +110,7 @@ void OMXVideoCodec::setSps(common::DataConstBuffer &b){
 }
 
 OMXSource::Pointer OMXVideoCodec::source() {
-    return omxSource_;
+    return omxSource_.get();
 }
 
 OMXDecoder::Pointer OMXVideoCodec::decoder() {
