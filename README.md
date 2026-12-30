@@ -56,6 +56,8 @@ adb shell am instrument -w -e sessions 6 it.smg.hu.test/androidx.test.runner.And
 
 `tools/fake_phone.py` speaks the real protocol, streams video and audio and then ends each session in a different way. The test fails if a session never ends or leaks threads or files.
 
+`FRAMES_PER_SECOND=1000 python tools/fake_phone.py stay` with `-e exits 12` leaves Android Auto over and over under heavy traffic, which is how threads racing at the end of a session show up.
+
 To see the projection itself, use an x86 emulator with Android 4.1 or newer, where the video is decoded. `-e hold 600` keeps it open for ten minutes. It works with the fake phone (`VIDEO_FILE=clip.h264 python tools/fake_phone.py stay`) or with a real one: start the head unit server in the Android Auto developer settings and run `adb -s <phone> forward tcp:5277 tcp:5277`.
 
 The USB permission dialogs can be tested too. Add `<permissions><feature name="android.hardware.usb.host" /></permissions>` as `/system/etc/permissions/android.hardware.usb.host.xml` in the emulator, restart it with `adb shell stop` and `adb shell start`, and push the files written by `tools/fake_usb.py` to `/data/local/tmp`. Linking a file plugs the device in and deleting the link unplugs it:
@@ -68,7 +70,7 @@ adb shell rm /dev/bus/usb/001/005
 
 ## Diagnostics
 
-**Settings > Diagnostics** lists the latest connection events. The list survives a restart of the head unit and names what the app was doing if the unit restarted with a session open. Enable external logs only when diagnosing a hardware problem; protocol logging can contain sensitive connection data.
+**Settings > Diagnostics** lists the latest connection events. The list survives a restart of the head unit and names what the app was doing if the unit restarted with a session open, or where the app crashed. Enable external logs only when diagnosing a hardware problem; protocol logging can contain sensitive connection data.
 
 ## License
 

@@ -15,10 +15,12 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.io.File;
 import java.util.List;
 
 import it.smg.hu.R;
 import it.smg.hu.config.AppLocale;
+import it.smg.hu.config.ODALog;
 import it.smg.hu.config.Settings;
 import it.smg.hu.config.WheelButton;
 import it.smg.hu.manager.ConnectionManager;
@@ -254,6 +256,11 @@ public class SettingsActivity extends Activity {
         header(R.string.group_log);
         toggle(R.string.set_log, R.string.set_log_hint, settings_.advanced, Settings.Advanced.ADVANCED_ENABLED_DEBUG,
                 Settings.Advanced.ADVANCED_ENABLED_DEBUG_DEFAULT_VALUE, Log::reload);
+        if (settings_.advanced.enabledDebug()) {
+            File file = ((ODALog) Log.instance()).logFile();
+            row(getString(file == null ? R.string.log_no_stick : R.string.log_writing),
+                    file == null ? getString(R.string.log_no_stick_hint) : file.getPath(), "", null);
+        }
         text(R.string.set_log_dir, 0, settings_.advanced, Settings.Advanced.ADVANCED_LOG_DIR,
                 Settings.Advanced.ADVANCED_LOG_DIR_DEFAULT_VALUE, "/.+", Log::reload);
         choice(R.string.set_log_level, 0, settings_.advanced, Settings.Advanced.ADVANCED_LOG_LEVEL,

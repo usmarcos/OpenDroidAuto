@@ -26,6 +26,7 @@ import it.smg.hu.projection.InputDevice;
 import it.smg.hu.service.ODAService;
 import it.smg.hu.ui.notification.AppBadge;
 import it.smg.hu.ui.notification.NotificationFactory;
+import it.smg.hu.util.SessionJournal;
 import it.smg.libs.common.Log;
 
 public class PlayerActivity extends Activity implements ServiceConnection, SurfaceHolder.Callback, InputDevice.OnKeyHolder {
@@ -183,8 +184,11 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
 
         // Only while the session goes on in the background: a badge left after an
         // exit reopens a projection that no longer exists.
-        if (AppBadge.instance() != null && !isFinishing() && ODAService.isSessionOpen()) {
-            AppBadge.instance().show();
+        if (!isFinishing() && ODAService.isSessionOpen()) {
+            SessionJournal.record("projection hidden");
+            if (AppBadge.instance() != null) {
+                AppBadge.instance().show();
+            }
         }
 
         isActive_ = false;
@@ -279,6 +283,7 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
             finish();
         } else if (focusPending_) {
             focusPending_ = false;
+            SessionJournal.record("projection back");
             odaService_.gainFocus();
         }
     }

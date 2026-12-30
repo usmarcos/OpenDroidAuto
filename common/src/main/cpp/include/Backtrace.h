@@ -49,6 +49,7 @@ private:
     static void setUpSigActionHandler();
     static void sigActionHandler(int sig, siginfo_t* info, void* ucontext);
     static void printBacktrace(BacktraceState* state);
+    static void writeJournal(int sig, BacktraceState* state);
     static bool addAddress(BacktraceState* state, uintptr_t ip);
     static void LibunwindWithRegisters(BacktraceState* state);
 };

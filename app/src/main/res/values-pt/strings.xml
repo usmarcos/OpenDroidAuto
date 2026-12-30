@@ -128,6 +128,9 @@
     <string name="group_log">Registro para suporte</string>
     <string name="set_log">Gravar o registro no pendrive</string>
     <string name="set_log_hint">Deixe ligado só enquanto procura um problema.</string>
+    <string name="log_writing">Gravando em</string>
+    <string name="log_no_stick">Nenhum pendrive encontrado</string>
+    <string name="log_no_stick_hint">Conecte um pendrive, desligue o registro e ligue de novo.</string>
     <string name="set_log_dir">Pasta</string>
     <string name="set_log_level">Nível de detalhe</string>
     <string name="set_log_protocol">Incluir mensagens do protocolo</string>

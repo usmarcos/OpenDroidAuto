@@ -18,6 +18,7 @@ public class ODALog implements ILog {
 
     private final Settings settings_;
     private Process logProcess_;
+    private File logFile_;
     private int logLevel_;
     private boolean logProtocol_;
 
@@ -59,16 +60,54 @@ public class ODALog implements ILog {
         _deInit();
     }
 
+    /** The file being written, or null when there is nowhere to write it. */
+    public File logFile() {
+        return logFile_;
+    }
+
+    /**
+     * The chosen folder, or an ODA folder on whichever USB stick is plugged in. The folder is
+     * created only on a mounted stick, never in the head unit's own storage.
+     */
+    private String logDir() {
+        String chosen = settings_.advanced.logDir();
+        if (new File(chosen).isDirectory()) {
+            return chosen;
+        }
+        try (BufferedReader mounts = new BufferedReader(new FileReader("/proc/mounts"))) {
+            String line;
+            while ((line = mounts.readLine()) != null) {
+                File stick = stick(line);
+                if (stick != null) {
+                    File folder = new File(stick, "ODA");
+                    if (folder.isDirectory() || folder.mkdir()) {
+                        return folder.getPath();
+                    }
+                }
+            }
+        } catch (IOException e) {
+            w_(TAG, "cannot read the mounted drives: " + e);
+        }
+        return "";
+    }
+
+    /** Mount point of a USB stick from a line of /proc/mounts, or null for anything else. */
+    static File stick(String mount) {
+        String[] fields = mount.split(" ");
+        return fields.length > 1 && fields[1].contains("/usbdrive") ? new File(fields[1]) : null;
+    }
+
     private void initProcessLog(){
         if (logProcess_ != null){
             _deInit();
         }
+        logFile_ = null;
 
         if (settings_.advanced.enabledDebug()) {
             v_(TAG, "log enabled");
             if (isExternalStorageWritable()) {
                 v_(TAG, "external storage writable");
-                String extStoragePath = settings_.advanced.logDir();
+                String extStoragePath = logDir();
 
                 if (!extStoragePath.trim().isEmpty()) {
                     File extStorageDir = new File(extStoragePath);
@@ -119,6 +158,7 @@ public class ODALog implements ILog {
                                 w_(TAG, "shell unavailable, starting logcat directly: " + noShell);
                                 logProcess_ = Runtime.getRuntime().exec(cmd);
                             }
+                            logFile_ = logFile;
                             Thread.sleep(200);
                             v_(TAG, "started log process with cmd: " + cmd);
                         } catch (IOException e) {

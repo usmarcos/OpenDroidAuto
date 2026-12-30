@@ -1,3 +1,4 @@
+#include <fcntl.h>
 #include <unistd.h>
 #include "Backtrace.h"
 #include "Log.h"
@@ -43,9 +44,33 @@ void Backtrace::sigActionHandler(int sig, siginfo_t* info, void* ucontext) {
     initState(&backtrace_state, signal_ucontext);
     LibunwindWithRegisters(&backtrace_state);
     printBacktrace(&backtrace_state);
+    writeJournal(sig, &backtrace_state);
 
 //    raise(SIGUSR1);
     exit(0);
+}
+
+// Leaves the crash in the list of Settings > Diagnostics (SessionJournal.java), which needs no log file.
+void Backtrace::writeJournal(int sig, BacktraceState* state) {
+    int journal = open("/data/data/it.smg.hu/files/journal.txt", O_WRONLY | O_APPEND);
+    if (journal < 0) {
+        return;
+    }
+
+    char line[512];
+    int length = snprintf(line, sizeof(line), "!! native crash %s", sys_signame[sig]);
+    for (size_t i = 0; i < state->address_count && i < 4 && length < (int)sizeof(line) - 80; ++i) {
+        Dl_info info = {};
+        if (dladdr((void*)state->addresses[i], &info) && info.dli_fname) {
+            const char* name = strrchr(info.dli_fname, '/');
+            length += snprintf(line + length, sizeof(line) - length, " %.40s+0x%lx", name ? name + 1 : info.dli_fname,
+                               (unsigned long)(state->addresses[i] - (uintptr_t)info.dli_fbase));
+        }
+    }
+    line[length++] = '\n';
+    write(journal, line, length);
+    fsync(journal);
+    close(journal);
 }
 
 void Backtrace::printBacktrace(BacktraceState* state) {

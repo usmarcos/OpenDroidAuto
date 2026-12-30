@@ -129,6 +129,9 @@
     <string name="group_log">Log for support</string>
     <string name="set_log">Save the log to the USB stick</string>
     <string name="set_log_hint">Leave it on only while looking for a problem.</string>
+    <string name="log_writing">Saving to</string>
+    <string name="log_no_stick">No USB stick found</string>
+    <string name="log_no_stick_hint">Plug one in, then turn the log off and on.</string>
     <string name="set_log_dir">Folder</string>
     <string name="set_log_level">Level of detail</string>
     <string name="set_log_protocol">Include protocol messages</string>

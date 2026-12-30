@@ -47,6 +47,7 @@ public class ODAApplication extends MultiDexApplication {
             android.util.Log.e(TAG, "uncaughtException in " + thread.getName(), t);
 
             try {
+                SessionJournal.record("!! crash " + t);
                 Log.e(TAG, "uncaughtException in " + thread.getName(), t);
                 Log.shutdown();
 
