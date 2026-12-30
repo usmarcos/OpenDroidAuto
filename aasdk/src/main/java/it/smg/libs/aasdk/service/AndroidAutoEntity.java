@@ -92,14 +92,14 @@ public class AndroidAutoEntity implements IAndroidAutoEntity {
             service.stop();
         }
 
+        runtime_.stopThreads();
+//        Runtime.stopThreads();
+
+        // Only now: the timers and the event handler were still in use by those threads.
         if (pinger_ != null) {
             pinger_.cancel();
         }
-
         nativeStop();
-
-        runtime_.stopThreads();
-//        Runtime.stopThreads();
     }
 
     public void delete(){

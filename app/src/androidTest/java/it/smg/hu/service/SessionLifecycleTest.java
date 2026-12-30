@@ -43,8 +43,9 @@ public class SessionLifecycleTest {
     public void requireFakePhone() throws Exception {
         Bundle arguments = InstrumentationRegistry.getArguments();
         sessions_ = Integer.parseInt(arguments.getString("sessions", "0"));
-        Assume.assumeTrue("needs tools/fake_phone.py and -e sessions N, -e reverse true or -e hold SECONDS",
-                sessions_ > 0 || arguments.containsKey("reverse") || arguments.containsKey("hold"));
+        Assume.assumeTrue("needs tools/fake_phone.py and -e sessions N, -e exits N, -e reverse true or -e hold SECONDS",
+                sessions_ > 0 || arguments.containsKey("exits") || arguments.containsKey("reverse")
+                        || arguments.containsKey("hold"));
         context_ = InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
         // The emulator image has no Wi-Fi to take the gateway from.
         Field address = WIFIManager.class.getDeclaredField("ipAddress_");
@@ -122,6 +123,26 @@ public class SessionLifecycleTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         assertTrue("the driver could not leave", waitForClosed(closedBefore + 1));
         assertFalse(ConnectionManager.instance().autoStart().shouldStart(true));
+    }
+
+    /** Run with the "stay" scenario: leaving while messages are on their way must not kill the app. */
+    @Test
+    public void theDriverCanLeaveAndComeBack() {
+        String exits = InstrumentationRegistry.getArguments().getString("exits");
+        Assume.assumeTrue("needs -e exits N", exits != null);
+        int closedBefore = closedSessions();
+        for (int i = 1; i <= Integer.parseInt(exits); i++) {
+            onMain(() -> {
+                ConnectionManager.instance().transportAvailable(ODAService.MODE_WIFI, "test");
+                assertTrue(PlayerActivity.launch(context_, ODAService.MODE_WIFI));
+            });
+            // A different point of the stream every time.
+            SystemClock.sleep(1200 + i * 37 % 400);
+            assertTrue("session " + i + " did not stay open", ODAService.isSessionOpen());
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            assertTrue("session " + i + " never ended", waitForClosed(closedBefore + i));
+            SystemClock.sleep(400);
+        }
     }
 
     /** The journal also catches sessions that fail too fast to be seen open. */

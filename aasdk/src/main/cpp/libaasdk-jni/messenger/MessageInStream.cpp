@@ -179,7 +179,6 @@ void MessageInStream::release() {
 void MessageInStream::stop() {
     if(Log::isVerbose()) Log_v("stop");
     isStopping_ = true;
-    strand_ = boost::none;
 }
 
 }

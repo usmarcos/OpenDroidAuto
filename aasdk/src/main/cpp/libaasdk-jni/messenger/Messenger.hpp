@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <boost/asio.hpp>
 #include <list>
 #include <messenger/IMessenger.hpp>
@@ -44,7 +45,7 @@ private:
     ChannelReceivePromiseQueue channelReceivePromiseQueue_;
 	ChannelSendQueue channelSendPromiseQueue_;
 
-    bool isStopping_;
+    std::atomic<bool> isStopping_;
 };
 
 }

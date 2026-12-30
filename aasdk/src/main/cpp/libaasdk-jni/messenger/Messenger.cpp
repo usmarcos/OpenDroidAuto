@@ -149,13 +149,11 @@ void Messenger::stop()
 {
     if (Log::isInfo()) Log_i("Stop messenger");
 
+    // Only a signal: the worker threads are still using the queues and strands, which
+    // release() empties once those threads are gone.
     isStopping_ = true;
-    receiveStrand_ = boost::none;
-    sendStrand_ = boost::none;
     messageInStream_->stop();
     messageOutStream_->stop();
-    channelSendPromiseQueue_.clear();
-    channelReceivePromiseQueue_.clear();
 }
 
 }

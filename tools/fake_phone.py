@@ -13,6 +13,7 @@ ends each session the way the next scenario says:
 usage: python fake_phone.py drop silent bye ...   (repeats the last one forever)
 VIDEO_FILE streams a real H.264 file (Annex B, one slice per frame, under 16 KB each).
 SECONDS_EACH changes how long each session streams; TRACE=1 prints every message received.
+FRAMES_PER_SECOND=1000 floods the head unit, to catch threads that race at the end of a session.
 """
 import itertools
 import os
@@ -177,7 +178,7 @@ class Phone:
                 self.send(MEDIA_STATUS, PLAYBACK, field(1, 2) + field(2, "Fake player") + field(3, tick // 30)
                           + field(4, 0) + field(5, 0) + field(6, 0))
             tick += 1
-            time.sleep(1 / 30)
+            time.sleep(1 / float(os.environ.get("FRAMES_PER_SECOND", 30)))
 
     def run(self):
         begin = time.time()

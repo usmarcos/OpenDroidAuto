@@ -21,8 +21,8 @@ void TCPWrapper::close(boost::asio::ip::tcp::socket& socket)
 {
     if (Log::isDebug()) Log_d("close socket");
     boost::system::error_code ec;
+    // The descriptor is closed with the endpoint, once no thread can be starting an operation on it.
     socket.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
-    socket.close(ec);
 
     if (ec) {
         if (Log::isWarn()) Log_w("closing socket error %d (%s) ", ec.value(), ec.message().c_str());

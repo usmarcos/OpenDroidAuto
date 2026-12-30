@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <map>
 #include <transport/ITransport.hpp>
 #include <messenger/IMessageInStream.hpp>
@@ -40,7 +41,7 @@ private:
     ReceivePromise::Pointer promise_;
     Message::Pointer message_;
     std::map<messenger::ChannelId, Message::Pointer> messageBuffer_;
-    bool isStopping_;
+    std::atomic<bool> isStopping_;
 };
 
 }

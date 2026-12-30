@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <common/Data.hpp>
 #include <transport/ITransport.hpp>
 #include <messenger/ICryptor.hpp>
@@ -39,7 +40,7 @@ private:
 //    size_t offset_;
 //    size_t remainingSize_;
 //    SendPromise::Pointer promise_;
-    bool isStopping_;
+    std::atomic<bool> isStopping_;
 
     static constexpr size_t cMaxFramePayloadSize = 0x4000;
 };

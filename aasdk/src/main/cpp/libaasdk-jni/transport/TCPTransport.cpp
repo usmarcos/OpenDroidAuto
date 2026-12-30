@@ -46,9 +46,6 @@ void TCPTransport::stop()
 {
     if (Log::isDebug()) Log_d("stop tcp endpoint");
     isStopping_ = true;
-    sendQueue_.clear();
-    receiveStrand_ = boost::none;
-    sendStrand_ = boost::none;
     tcpEndpoint_->stop();
 }
 

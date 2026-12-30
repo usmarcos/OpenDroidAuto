@@ -67,10 +67,8 @@ void USBTransport::sendHandler(SendQueue::iterator queueElement, common::Data::s
 void USBTransport::stop()
 {
     if (Log::isDebug()) Log_d("stop");
+    // The pending transfers still read from the send queue; release() empties it.
     isStopping_ = true;
-    receiveStrand_ = boost::none;
-    sendStrand_ = boost::none;
-    sendQueue_.clear();
     if (Log::isDebug()) Log_d("stop usb inendpoint");
     aoapDevice_->getInEndpoint().cancelTransfers();
     if (Log::isDebug()) Log_d("stop usb outendpoint");
